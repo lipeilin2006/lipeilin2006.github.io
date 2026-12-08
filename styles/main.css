@@ -391,7 +391,7 @@ figure {
   justify-content: center;
   gap: 6px;
   margin-top: 14px;
-  padding: 6px 14px;
+  padding: 4px;
   color: var(--text-muted);
   font-size: 13px;
   background: var(--glass-bg);
@@ -400,22 +400,9 @@ figure {
   box-shadow: var(--shadow-sm);
 }
 
-.zuobiao i.ico_map {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-top: -2px;
-  background-image: url("../media/images/zuobiao.svg");
-  background-size: 100%;
-  vertical-align: middle;
-}
-
 .theme-toggle-wrap {
   display: inline-flex;
   align-items: center;
-  margin-left: 6px;
-  padding-left: 8px;
-  border-left: 1px solid var(--border-color);
 }
 
 .menu.links {
@@ -2312,7 +2299,7 @@ body.dark-theme .moe-back-top {
   }
 
   .zuobiao {
-    padding: 5px 10px;
+    padding: 4px;
     font-size: 12px;
   }
 
