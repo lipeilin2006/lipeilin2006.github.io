@@ -1,3 +1,30 @@
 # Re.Pilit's Blog
 
 > 404 Not Found
+
+## 默认分类
+
+默认分类
+
+- [PureRpc：抽象层一次定死，实现层反复重写](https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/): 我的 .NET RPC 框架开发手记——用 source generator 把接口变成 proxy 与 dispatcher、零运行时反射；把 transport 与 serializer 做成可插拔包；在一次次 benchmark 里把 HTTP/3 换成 raw QUIC、把帧协议对齐、删掉 1200 行重复代码，再把测试从 128 补到 223。抽象层稳定不变，改动都发生在接口以内。
+- [card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的](https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/): 我的卡密授权系统 card-verify 的开发手记：用 Cloudflare Worker + D1 做后端，Rust SDK 做客户端，把加密信封、Ed25519 签名、PoW 防刷、HWID 设备绑定和 VMProtect 区域标记串成一套协议，以及为什么要做两个管理器和把密钥清出仓库。
+- [AspireCTF：让 AI 自动解 CTF，难的是解题之外的事](https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/): 我的 CTF 自动化解题平台 AspireCTF 的开发手记：用 .NET Aspire + Blazor 搭平台，让 OpenCode CLI 在一题一容器的沙箱里自动解题，以及执行器降级链、会话续接、SSE 日志流、AGENTS.md 收尾约束和一键部署这些真正耗时的工程细节。
+- [PrivChat：一次协议推倒重来，和一串"正确方案"的妥协](https://lipeilin2006.github.io/post/privchat-protocol-pivot-and-tradeoffs/): 我的端到端加密聊天项目 PrivChat 的开发手记：为什么把 X3DH 长期身份模型整个换成 SimpleX 式无身份队列，前向保密的两步修正，以及多节点冗余、base64、邀请吊销、洋葱路由这些"理想方案"为何一个个让位于能跑通的路径。
+- [zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的](https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/): 基于 iroh 的远程 shell 工具 zero 的开发手记：为什么选 iroh/QUIC 而不是 SSH 打洞，ticket 为什么被彻底移除，GUI 客户端那些只在真实环境里才暴露的 bug，以及 systemd 沙箱与 su/sudo 的取舍。
+
+## 深度学习
+
+- [用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE](https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/): 手写深度学习收官篇：手写标量自动微分引擎 Value、SGD 动量与 AdamW、XOR 训练闭环，再把 LayerNorm、因果多头注意力、GELU、FFN 组合成 Pre-LN Transformer Block 与 top-k MoE。
+- [用 NumPy 手写深度学习 03：损失函数、数值稳定与目标选择](https://lipeilin2006.github.io/post/learn-ai-03-loss-functions/): 手写深度学习第三篇：MSE/MAE/Huber、Cross-Entropy/BCE、InfoNCE。为什么 logits 到 ±1000 都不会溢出？标签平滑的梯度怎么推？temperature 在对比学习里到底控制什么？
+- [用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置](https://lipeilin2006.github.io/post/learn-ai-02-network-layers/): 手写深度学习的第二篇：线性层、卷积与池化、归一化、注意力。四种层各自在对特征做什么？参数量与计算量随哪个维度增长？为什么没有最好的层，只有匹配数据结构的层。
+- [用 NumPy 手写深度学习 01：先建立 shape 直觉，再把矩阵看成变换](https://lipeilin2006.github.io/post/learn-ai-01-shape-and-linear-transform/): 一套全部用 NumPy 手写的深度学习课程的第一篇。从张量的 shape/dtype、广播、数值稳定的 softmax，到把矩阵理解为空间的线性变换，建立后面所有层都依赖的形状契约与几何直觉。
+
+## 内核驱动
+
+- [从 IOCTL 到共享内存 ring：kernel-script 的架构演进手记](https://lipeilin2006.github.io/post/kernel-script-architecture-journey/): kernel-script 从一个设备对象加 IOCTL 的脚本宿主，演进成共享内存 ring、进程内映射、双桌面程序共用一个驱动实例的 Workspace。这篇按时间线记录它的技术选型与工程取舍。
+- [从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记](https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/): 一个驱动加载工具链的演进记录：为什么放弃自签名与泄露签名，怎样筛选仍有效的 WHQL 漏洞驱动，以及最终为什么用 Rust 重写整个加载核心。
+
+## 安全
+
+- [k-firewall-dashboard：给防火墙写界面，难的不是画图](https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/): 我的 k-firewall Web 管理面板的开发手记：用 Rust axum 做 BFF 把前端 REST 翻译成防火墙 API，Vue 3 + Element Plus 搭 11 个功能页，FirewallClient 枚举用一套接口吸收真机与模拟的差异，rust-embed 把前端产物嵌进单个二进制，以及路由顺序、审计日志留白和 permissive CORS 这些诚实的小取舍。
+- [k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的](https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/): 我的 Rust eBPF NGFW k-firewall 的开发手记：先搭六台 VM 的测试台再写代码，把 XDP 从“转发”逼回“检测”，nf_conntrack kfunc 走不通改用 TC Egress 学习，verifier 把 ZONE_MAX 从 1024 压到 64，QoS 从 tc/HTB 换成 eBPF classes，再到一轮代码审计里的 fail-closed、checksum 与计数对称。

@@ -1,0 +1,549 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="基于 iroh 的远程 shell 工具 zero 的开发手记：为什么选 iroh/QUIC 而不是 SSH 打洞，ticket 为什么被彻底移除，GUI 客户端那些只在真实环境里才暴露的 bug，以及 systemd 沙箱与 su/sudo 的取舍。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的","url":"https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/","description":"基于 iroh 的远程 shell 工具 zero 的开发手记：为什么选 iroh/QUIC 而不是 SSH 打洞，ticket 为什么被彻底移除，GUI 客户端那些只在真实环境里才暴露的 bug，以及 systemd 沙箱与 su/sudo 的取舍。","datePublished":"2026-12-09T13:35:00+08:00","dateModified":"2026-12-09T13:34:24+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/","name":"zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的","position":2}]}</script>
+<meta property="og:title" content="zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的">
+<meta property="og:description" content="基于 iroh 的远程 shell 工具 zero 的开发手记：为什么选 iroh/QUIC 而不是 SSH 打洞，ticket 为什么被彻底移除，GUI 客户端那些只在真实环境里才暴露的 bug，以及 systemd 沙箱与 su/sudo 的取舍。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/">
+<meta name="twitter:title" content="zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的">
+<meta name="twitter:description" content="基于 iroh 的远程 shell 工具 zero 的开发手记：为什么选 iroh/QUIC 而不是 SSH 打洞，ticket 为什么被彻底移除，GUI 客户端那些只在真实环境里才暴露的 bug，以及 systemd 沙箱与 su/sudo 的取舍。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 8 分钟阅读 •
+                        
+                            <a href="/category/default/" class="mod-post__category">
+                                默认分类
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/rust/">
+                                rust
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/wang-luo-bian-cheng/">
+                                网络编程
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p><code>zero</code> 是我做的一个远程 shell 工具。基于 iroh，思路像 SSH，但没有公网 IP、端口转发这些麻烦——两端各生成一个 endpoint id，连上就能开一个远端 PTY。</p>
+<p>从 11 月 4 日初始提交到 11 月 11 日，一周多写了 30 多次提交。回头翻，几乎每条都在讲同一件事：遇到了什么问题，为什么这么改。我还专门写了份 <code>docs/REVIEW.md</code>，把修好的、没做的、安全模型列得清清楚楚——既是给自己立的账，也方便别人一眼看清它经历过什么。</p>
+<p>这篇就按时间线，把技术选择和踩坑串起来。</p>
+<p><img src="/post-images/zero-architecture.png" alt="zero 的连接模型" /></p>
+<p><em>图：客户端与服务端各持有 iroh endpoint，经 QUIC 打洞/中继直连；zero-proto 定义消息与分帧。</em></p>
+<h2 id="-iroh-ssh-">起点：为什么是 iroh，不是 SSH 加打洞</h2>
+<p>SSH 有个前提——“能找到对方”。要么有公网 IP，要么做端口转发，要么架台跳板机。家里机器、NAT 后的开发机、临时环境，这些都很烦。</p>
+<p>我想把“找得到”这件事交给 iroh。它是基于 QUIC 的 P2P 库，每个端点有个稳定的 <code>EndpointId</code>（本质就是公钥），地址解析走发现服务，NAT 穿不透就自动走 relay 中继。于是两端只要交换一串 endpoint id，谁都不需要公网地址。</p>
+<p>Workspace 拆成五个 crate，分工很干净：<code>zero-proto</code> 管消息定义（postcard 序列化）加长度前缀分帧；<code>zero-store</code> 管服务器列表，CLI 和 GUI 共用一份 JSON；<code>zero-server</code> 校验 allowlist、起 PTY、双向转发字节；<code>zero</code> 是命令行客户端；<code>zero-client/src-tauri</code> 是 Tauri + Vue 3 + xterm.js 的图形客户端。</p>
+<p>服务端和客户端分开构建、分开发布——服务端是单个静态二进制，客户端是各平台安装包。协议层做得很薄：<code>ClientMsg</code> 只有 <code>Shell/Input/Resize/Disconnect</code>，<code>ServerMsg</code> 只有 <code>Granted/Denied/Output/Exit</code>，用 <code>[u32 LE 长度][payload]</code> 分帧，单条消息上限 16MB。</p>
+<p>技术栈的选择都指向一个目标：<strong>把远程 shell 做成两个能直连的对等端点，而不是一台需要被访问的服务器</strong>。</p>
+<h2 id="heading">第一周：先把“能连上”变成“连得稳”</h2>
+<p>初始版本里有个叫 <strong>ticket</strong> 的东西——一个携带服务端地址信息的串，客户端靠它绕过发现服务直接连。当时觉得是个合理的优化：发现服务还没同步的时候，ticket 里有地址，立即能连。</p>
+<p>真用起来，问题出来了。commit <code>ee4667b</code> 里我记了客户端卡在“连接中”的两层原因。</p>
+<p>一层是：只给裸 endpoint id 时，地址得靠发现服务解析。服务端刚启动，pkarr 还没记上，<code>connect</code> 直接报 <code>No addressing information</code>。旧代码没有超时和重试，界面就一直转圈。另一层是：客户端建 endpoint 时无上限地等 relay 上线，网络差的时候也会卡住。</p>
+<p>当时的解法是三件套——加 ticket、加超时、加重试。绑定 20s 超时，relay 上线只等 2s（不等也能连），35s 内重试。ticket 一度被写进配置、写进安装脚本、写进 UI 占位符。</p>
+<p>然后，仅仅几小时后，我又在 commit <code>11c4200</code> 里把它<strong>彻底移除了</strong>。</p>
+<p>原因在 <code>docs/REVIEW.md</code> 里写得很具体：<code>ticket</code> 命令为了拿地址，会用同一个 key 再 bind 一个 endpoint，把正在运行的服务从 relay 上挤掉。一个进程里同时跑两个同身份的 endpoint，等于自己跟自己打架。</p>
+<p>最后的方案很克制：<strong>只保留 endpoint id</strong>，客户端继续用 35s 重试等发现服务同步。用一个会破坏运行态的“快捷方式”，换一个慢一点但正确的路径——这个取舍值得记下来。</p>
+<p><img src="/post-images/zero-ticket-story.png" alt="ticket 的引入与移除" /></p>
+<p><em>图：ticket 为解决“连不上”而生，却因挤掉运行中的服务被移除，最终回到 endpoint id + 重试。</em></p>
+<h2 id="gui--dom--bug">GUI 客户端：那些只在真实 DOM 里才暴露的 bug</h2>
+<p>服务端是字节流转发，相对纯粹。真正热闹的是 Tauri + Vue 的图形客户端，一周里连着修了好几个“看代码完全没问题、跑起来就是不对”的 bug。</p>
+<p><code>unicode11</code> 与 proposed API（<code>b3fac42</code>）：窗格空白，没法输入。根因是 <code>allowProposedApi</code> 设成了 <code>false</code>，却加载了 <code>@xterm/addon-unicode11</code> 并访问 <code>term.unicode</code>——后者属于 proposed API，xterm 直接抛错，<code>onMounted</code> 就断了。我是在 Xvfb 里把客户端跑起来、抓到异常才定位的。</p>
+<p>第一个标签页必定空白（<code>13983ac</code>）：第一个标签挂载的时候，终端区域刚从 <code>display:none</code> 变成可见，容器尺寸还是 <code>0×0</code>。xterm 在零尺寸下 <code>open()</code>，渲染器和隐藏 textarea 都没正常初始化，之后 fit 也救不回来。第二个标签反而正常，因为区域早就布局好了。修法是等容器出现真实尺寸（<code>ResizeObserver</code>）再创建 Terminal，另加 3 秒兜底。</p>
+<p>还有首屏提示符丢失：输出可能在 xterm 挂载前就到了。修法是在未挂载时先把输出攒起来（上限 512KB），挂载后补写。</p>
+<p>这三件事凑一块儿，说明终端界面里“时序”比“逻辑”更容易出错——数据没丢，只是 arrived too early。</p>
+<p>首屏 JS 从 1.7MB 降到 ~390KB（<code>42e5c25</code>）：naive-ui 改成按需引入，xterm 及 addons 改成异步组件（只有打开终端才加载），Vite 手动分包。gzip 下 naive-ui chunk 从 387KB 降到 115KB。这类优化没什么玄学，就是别把整个 UI 库塞进首屏。</p>
+<p>这些修复有个共同点：<strong>都是靠 Xvfb 无头跑起来、用 xdotool 真实敲 <code>echo OK</code> 验证的</strong>。commit message 里反复出现“在 Xvfb 里复现并抓到异常&quot;”输入 echo FIRST_OK 回车能正确回显“。这种”必须真跑一遍“的纪律，才是这些 bug 能被抓出来的根本原因。</p>
+<h2 id="-susudo-">部署：沙箱和 su/sudo 的拉锯</h2>
+<p>只做本机 demo 的话，服务端一行 <code>cargo run</code> 就够了。但我想做的是能长期跑在机器上的服务，于是有了 <code>install-server.sh</code>：装二进制到 <code>/usr/local/bin</code>，配置放 <code>/etc/zero/server</code>，创建专用 <code>zero</code> 用户，配 systemd unit。</p>
+<p>接下来是一连串耐人寻味的反复。</p>
+<p><code>d1447d4</code>：恢复专用 <code>zero</code> 系统用户，加 <code>ProtectSystem=strict</code>、<code>ProtectHome=true</code> 的严格沙箱。<code>c8b8f7d</code>：改成以执行 sudo 的当前用户（<code>SUDO_USER</code>）运行，数据放用户 home，去掉 <code>ProtectHome</code>。<code>77a861f</code>：发现 <code>NoNewPrivileges/ProtectHome/strict</code> 挡住了 <code>su</code>/<code>sudo</code>，逐项排查后去掉，改用 <code>ProtectSystem=full</code>。<code>4e2a236</code>：再进一步，默认 unit 干脆不做文件系统沙箱，只留 <code>Restart</code> 和 <code>LimitNOFILE</code>——因为 <code>ProtectSystem=full</code> 把 <code>/usr</code>、<code>/etc</code> 挂成只读，而限制属于整个 service cgroup，<code>su</code> 之后依然生效，导致 <code>apt</code>、<code>passwd</code> 报 <code>Read-only file system</code>。sshd 没这层沙箱，所以 SSH 没这毛病。</p>
+<p>最后的结论很实在：<strong>默认行为对齐 SSH</strong>——<code>su</code>/<code>sudo</code>/<code>apt</code> 都能用。想要严格隔离，显式加 <code>--hardened</code>，代价是禁止 su/sudo、<code>/usr</code> <code>/etc</code> 只读。</p>
+<p>这是一段挺好的工程判断：安全加固不是越多越好。当它破坏了用户对”这就是个 SSH 替代品“的核心预期时，就该让位，再把加固做成可选项。commit 里那句”逐项排查时这几个组合下 su 仍会认证失败“，能看出那段时间我确实在一项一项试。</p>
+<h2 id="heading-1">一份诚实的代码审查</h2>
+<p>仓库里我还留了份 <code>docs/REVIEW.md</code>，把当时没做完的事老老实实列出来，分三栏：<strong>已修</strong>、<strong>还没做</strong>、<strong>安全模型</strong>。</p>
+<p>已修的部分：会话数上限 32（防止连接打满 PTY 和内存）、私钥文件从 0644 收紧到 0600、服务器列表原子写（先 <code>.tmp</code> 再 rename）、CSP 从 <code>null</code> 改成 <code>default-src 'self'</code>、正常断开不再打印 <code>Error: connection lost</code>、日志从 stdout 挪到 stderr（避免污染 <code>id</code> 的脚本输出）。</p>
+<p>还没做的也一样直白：没有空闲超时（挂着的连接一直占会话）、没有连接频率限制、<code>read_msg</code> 先按对端长度分配最多 16MB（建议降到 1MB 或流式）、前端事件太多（建议 16ms 批量合并）。</p>
+<p>有意思的是其中一条后来其实修了——”authorized_keys 只在启动时读，改完要重启“——但代码里 <code>Allowlist</code> 已经带 mtime 缓存实现热加载，README 也写了”运行中自动生效“。这份清单停在改造当时，没同步更新。这本身就说明：文档和代码之间的距离，是需要持续维护的。</p>
+<p>安全模型写得很克制：</p>
+<blockquote>
+<p>认证 = iroh 端点身份 + 服务端 authorized_keys 白名单；没有密码、没有转发、没有端口转发，只有 shell；<code>--allow-all</code> 等于谁都能连，只适合本机调试；客户端密钥就是身份，泄露等于把 shell 给别人，务必 0600。</p>
+</blockquote>
+<p><img src="/post-images/zero-lessons.png" alt="从 bug 到修复的闭环" /></p>
+<p><em>图：连接稳定性、GUI 时序、部署沙箱——三条线上的问题与最终取舍。</em></p>
+<h2 id="heading-2">写在最后</h2>
+<p>这一周多的提交史，其实是个很朴素的故事：<strong>先让它能连上，再让它连得稳，最后让它在真实机器上像 SSH 一样好用</strong>。</p>
+<p>技术选型上没什么猎奇——iroh 解决 NAT，Rust 写核心，Tauri + Vue 写 GUI，systemd 做部署，都是成熟方案。真正花时间的是那些”工程细节“：ticket 的自我打架、xterm 的零尺寸初始化、systemd 沙箱和 su 的冲突。这些东西不看 commit 历史根本体会不到，而它们恰恰是一个工具从 demo 变成能用的关键。</p>
+<p>想看细节的话，仓库在 <code>github.com/lipeilin2006/zero</code>，其中 <code>docs/REVIEW.md</code> 比 README 更能说明它经历了什么。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/rust/" class="post-tag"># rust</a>
+    
+        <a href="/tag/wang-luo-bian-cheng/" class="post-tag"># 网络编程</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/privchat-protocol-pivot-and-tradeoffs/">
+            <span>上一篇</span>
+            <strong>PrivChat：一次协议推倒重来，和一串&#34;正确方案&#34;的妥协</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/learn-ai-04-autograd-to-transformer/">
+            <span>下一篇</span>
+            <strong>用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

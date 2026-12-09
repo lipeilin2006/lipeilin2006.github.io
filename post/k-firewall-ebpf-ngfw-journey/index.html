@@ -1,0 +1,555 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="我的 Rust eBPF NGFW k-firewall 的开发手记：先搭六台 VM 的测试台再写代码，把 XDP 从“转发”逼回“检测”，nf_conntrack kfunc 走不通改用 TC Egress 学习，verifier 把 ZONE_MAX 从 1024 压到 64，QoS 从 tc/HTB 换成 eBPF classes，再到一轮代码审计里的 fail-closed、checksum 与计数对称。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的","url":"https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/","description":"我的 Rust eBPF NGFW k-firewall 的开发手记：先搭六台 VM 的测试台再写代码，把 XDP 从“转发”逼回“检测”，nf_conntrack kfunc 走不通改用 TC Egress 学习，verifier 把 ZONE_MAX 从 1024 压到 64，QoS 从 tc/HTB 换成 eBPF classes，再到一轮代码审计里的 fail-closed、checksum 与计数对称。","datePublished":"2026-12-09T13:55:00+08:00","dateModified":"2026-12-09T14:04:01+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/","name":"k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的","position":2}]}</script>
+<meta property="og:title" content="k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的">
+<meta property="og:description" content="我的 Rust eBPF NGFW k-firewall 的开发手记：先搭六台 VM 的测试台再写代码，把 XDP 从“转发”逼回“检测”，nf_conntrack kfunc 走不通改用 TC Egress 学习，verifier 把 ZONE_MAX 从 1024 压到 64，QoS 从 tc/HTB 换成 eBPF classes，再到一轮代码审计里的 fail-closed、checksum 与计数对称。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/">
+<meta name="twitter:title" content="k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的">
+<meta name="twitter:description" content="我的 Rust eBPF NGFW k-firewall 的开发手记：先搭六台 VM 的测试台再写代码，把 XDP 从“转发”逼回“检测”，nf_conntrack kfunc 走不通改用 TC Egress 学习，verifier 把 ZONE_MAX 从 1024 压到 64，QoS 从 tc/HTB 换成 eBPF classes，再到一轮代码审计里的 fail-closed、checksum 与计数对称。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 9 分钟阅读 •
+                        
+                            <a href="/category/an-quan/" class="mod-post__category">
+                                安全
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/rust/">
+                                rust
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/wang-luo-bian-cheng/">
+                                网络编程
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p>k-firewall 是我写的一套 Rust + eBPF 下一代防火墙。工作区里四个 crate：<code>k-firewall-ebpf</code> 是 XDP/TC 数据面，<code>k-firewall-common</code> 放两边共享的 map 结构，<code>k-firewalld</code> 是控制面 daemon 加 WebAPI，<code>k-firewall-cli</code> 是命令行。功能上该有的都有——zone、NAT、DNAT、conntrack、限速、连接数限制、MultiWAN、Suricata、QoS、抓包。</p>
+<p>可回头看这十个提交，真正值得写的不是功能清单，而是<strong>每一次“我以为可以这样”被现实否掉的过程</strong>。内核不支持、verifier 不认、依赖版本卡住、审计发现包被改坏了——每一次都得换个思路重来。</p>
+<p><img src="/post-images/kfw-architecture.png" alt="k-firewall 的分层与数据面顺序" /></p>
+<h2 id="heading">先搭测试台，再写代码</h2>
+<p>最初的提交里就带着六台虚拟机和十几个 <code>test-*.yaml</code>：一台防火墙、四台客户端、一台外层主机。防火墙上挂七个网口，wan0/wan1 走路由模式，wan2/lan2 是一对无 IP 的透明桥，mgmt 口单独走 Host-Only，给 SSH 和 API 用。</p>
+<p>回报很快就来。后面每一个结论——DROP 规则拦没拦住、masquerade 有没有生效、zone 双向策略是不是真放行了——都有实测记录，不是“看起来对”。<code>VMS.md</code> 到现在还留着这些验证结果，包括失败的那部分。</p>
+<h2 id="xdp-">第一次修正：XDP 不负责转发</h2>
+<p>最早设想在 XDP 里 <code>bpf_redirect</code> 跨接口转发，数据面一条龙。真实环境给了两个耳光。</p>
+<p>generic XDP 下 <code>bpf_redirect</code> 返回 <code>rdir=4</code>，但帧根本不发出去。virtio_net 不支持 native/Driver XDP，attach 直接 <code>os error 95</code>。</p>
+<p>于是把定位收回来：<strong>XDP 只做检测和策略判定，转发交给内核</strong>。route 模式返回 <code>XDP_PASS</code>，靠 <code>ip_forward=1</code> 和路由表做三层转发。transparent 模式由 daemon 为接口对创建内核 bridge（<code>kfwbr_&lt;a&gt;_&lt;b&gt;</code>，名字只能用下划线，连字符会被 <code>ip link add</code> 拒绝），两个口加入 bridge 后仍挂 generic XDP，eBPF 检测完照样 <code>XDP_PASS</code>，ARP 泛洪和 MAC 学习都交给 bridge。</p>
+<p>这个妥协反而让结构更清楚：策略在 ingress 生效，转发是成熟子系统的职责，两边不互相抢。</p>
+<h2 id="kfunc--tc-egress-">第二次修正：kfunc 走不通，改用 TC Egress 学习</h2>
+<p>NAT 场景下的回程包是个硬问题。XDP 在 netfilter 之前执行，masquerade 把源 IP 改写了，XDP 看到的五元组跟 conntrack 里的对不上，双向匹配直接失效。</p>
+<p>最顺理成章的方案是调 nf_conntrack 的 kfunc（<code>bpf_xdp_ct_lookup</code> / <code>bpf_xdp_ct_alloc</code>）。查下来，此路不通。</p>
+<p>这些 kfunc 在 <code>nf_conntrack</code> <strong>模块</strong>的 BTF 里，<code>vmlinux</code> BTF 没有。aya 的 kfunc 支持（PR #1372）只解析 vmlinux BTF，模块 BTF fallback 的 PR #1594 还开着。crates.io 上的 aya 仍是 0.14.0 / aya-ebpf 0.2.1，升级调用 kfunc 不可行。</p>
+<p>最后改成纯 aya 能力的双程序方案。<strong>TC Egress</strong> 挂在 masquerade 出口，在 POSTROUTING 之后看到 NAT 后的五元组，翻转成回程 key 写进 <code>CONNTRACK_NAT</code>；<strong>XDP Ingress</strong> 在查 conntrack 之前先查这张表，命中就 <code>XDP_PASS</code> 交给内核 un-NAT。</p>
+<p>数据面顺序最终变成：</p>
+<pre><code>BLOCKED → CONNTRACK_NAT(PASS) → LOCAL_IPS(PASS) → conntrack → ZONE → RULES → 默认动作
+</code></pre>
+<p><code>LOCAL_IPS</code> 是更早加的一条快速路径：目标为本机接口 IP 的包直接放行，让 masquerade 回程能走到 netfilter un-NAT。它能覆盖大部分情况。<code>CONNTRACK_NAT</code> 的价值在多 WAN 和端口转发这类回程目的地址不是本机 IP 的场景——不过这部分我目前只验证了通路，没构造差异场景，这点在 VMS.md 里也写明了。</p>
+<p>这个分支里还攒了三个值得记的细节。</p>
+<p>TC 程序读包必须用 <code>ctx.load::&lt;T&gt;</code>（固定长度的 <code>bpf_skb_load_bytes</code>）。<code>ctx.load_bytes(offset, dst)</code> 的长度是 <code>min(skb.len()-offset, dst.len())</code> 动态算出来的，verifier 判 <code>R4 invalid zero-sized read</code>，程序根本加载不了。</p>
+<p>字节序按 XDP 语义处理：EtherType、端口、地址一律小端读出后直接与 <code>0x0800_u16.to_be()</code> 比较，不做额外的 <code>from_be</code>；进 <code>CtKey</code> 时再还原成网络序。</p>
+<p>两个程序各有一张 <code>AYA_LOGS</code>。<code>EbpfLogger::init</code> 只 <code>take_map</code> 一个 RingBuf，结果 XDP 日志正常、TC 日志显示成格式串原样。改成按 <code>program.info()?.id()</code> 逐个 <code>init_from_id()</code>，各自起读取 task。</p>
+<p><img src="/post-images/kfw-reality.png" alt="三次理想方案被现实修正" /></p>
+<h2 id="verifier-">第三次修正：verifier 是设计约束，不是验收步骤</h2>
+<p>运行时策略那次改动要把 zone 策略做成 WebAPI 可增删改查。写完一跑，verifier 直接拒了——展开 1024 个 <code>ZONE</code> 条目的循环撞上 100 万指令上限。</p>
+<p>解决办法很朴素：<code>ZONE_MAX</code> 从 1024 降到 64，循环里加 <code>count == 0</code> 早退，初始加载时也按 <code>ZONE_MAX</code> 截断并打告警。策略条数从“理论上一千”缩到“实际上够用”，换来了程序能加载。</p>
+<p>同一轮还修了一个隐蔽的 CONFIG map 借用冲突（E0499）和 ifindex 的可见性问题。这些都不是跑起来之后才会发现的——是<strong>根本跑不起来</strong>。写 eBPF 的时候，verifier 得当成设计阶段的约束条件，不是最后一步的 lint。</p>
+<h2 id="qos-tchtb--ebpf-classes">QoS：从 tc/HTB 换成 eBPF classes</h2>
+<p>QoS 是最早想用现成方案的部分：<code>tc</code> 加 HTB 做整形，独立模块加载规则。后来整体换掉了——删掉 <code>QosShaping</code> 配置和 tc/HTB loader，改成 eBPF 里的 <code>QOS_CLASSES</code> / <code>QOS_BUCKETS</code>，首匹配打 DSCP 并做每类入口限速。</p>
+<p>配套做了一个决定：<strong>SQLite 成为运行时唯一真源</strong>。QoS class 落在 <code>qos_classes</code> 表，启动时从库里读出来同步到 map，运行时 WebAPI 的增删改查直接改库并热写 map，<code>CONFIG_QOS_COUNT</code> 跟着更新。map handle 常驻，不 detach、不重载程序。</p>
+<pre><code>WebAPI CRUD → SQLite（id-swap 决定顺序）→ ebpf_loader 热写 map → 数据面立即生效
+</code></pre>
+<p>后面的 rate-limit、conn-limit、NAT、zone、syn-flood 也都照这个模式做：表结构统一带 CRUD 与 id-swap，空库时从 YAML 播种，API handler 同步到 eBPF map。这样“配置改了要不要重启”就不再是问题，CLI 和 WebAPI 看到的是同一份状态。</p>
+<h2 id="-bug">一轮审计，改掉了几个会真出事的 bug</h2>
+<p><code>1d2e836</code> 那条提交标题是 <code>fix: H1-H3/L9/M1-M6 code audit hardening</code>，里面每一项都挺具体。</p>
+<p>H1：DSCP 改写把包改坏了。<code>mark_ipv4_dscp</code> 算 checksum 增量时用错了 16 位字——本该对 <code>(vihl&lt;&lt;8 | tos)</code> 算差值，代码里拿的是 <code>(tos&lt;&lt;8 | tot_len[0])</code>。字节错位意味着只要 DSCP remark 触发，包头的 checksum 就是错的。这种 bug 单元测试很难覆盖，只有真的转发流量才会现形。</p>
+<p>H3：解析失败 fail-open。eBPF 解析包失败时原来是 <code>XDP_PASS</code>，把畸形帧交给内核协议栈。改成 <code>XDP_DROP</code>——防火墙的默认值必须是拒绝，不是放行。</p>
+<p>L9：两个数值边界。<code>burst=0</code> 被当成 1，否则令牌桶永远充不回来；所有 refill 的时间窗钳到 1000 秒，因为 bpf 目标没有 <code>saturating_mul</code> 和 u128，不钳就会 u64 溢出。</p>
+<p>M3：计数不对称。conn/SYN 的限制检查和计数器自增原来是绑在一起的，误判也会计数。改成只有新流真正插入 CONNTRACK 之后才计数，同时在条目上打 <code>CT_COUNTED_CONN</code> / <code>CT_COUNTED_SYN</code> 标志，关闭路径据此对称递减。</p>
+<p>M5：zone 条目静默变成通配。某个 zone 的 ifindex 解析不出来时，原来会悄悄写成 0——在 eBPF 里这等于“任意接口”，直接绕过 DROP 策略。改成告警并跳过该条目。</p>
+<p>M1：swap 只换了 id，没换顺序。<code>swap_zone_policies</code> 不带持久化时只交换了 Vec 里的 id，<code>ZONE</code> 数组里的条目位置没动，策略优先级实际上没变。改成 <code>list.swap</code>。</p>
+<p>H2：控制接口权限。unix socket 从 <code>0o666</code> 收到 <code>0o600</code>，CLI 增加 <code>--api-key</code> / <code>K_FIREWALL_API_KEY</code> 走 <code>X-API-Key</code> 头。管理接口默认只给 root。</p>
+<p>同一时期还修了 DHCPv6 的死锁与 panic、API 认证的 fail-closed、以及几处同步窗口竞态。这套改动做完我在 VM 上完整复验：<code>cargo build --release</code> 通过、daemon 重启后 <code>NRestarts=0</code>、XDP 挂到 7 个网口、zone/NAT/rate/QoS map 都同步成功，swap/qos/block 接口逐个跑过。</p>
+<p><img src="/post-images/kfw-audit.png" alt="一轮代码审计改掉了什么" /></p>
+<h2 id="-xdp--pcap">后台抓包：把 XDP 镜像写成 pcap</h2>
+<p>最后一个提交加的是后台抓包。数据面按 <code>CONFIG_PCAP</code> 位掩码镜像包——bit0 镜像丢弃的（DROP/ABORTED），bit1 镜像放行的——样本写进 <code>PCAP_MIRROR</code> PerfEventArray，每包截 512 字节。</p>
+<p>用户态这边是一条独立管线：消费线程读 RingBuf → 通道 → 写盘线程用 <code>pcap-file</code> 按大小或时长轮转 → 按 mtime 清掉超龄文件。启停顺序上有个小设计：<strong>先拉起消费线程，再写 <code>CONFIG_PCAP</code>；写内核开关失败就回滚刚启动的线程</strong>。停止时反过来，先清零镜像位掩码，再停线程。免得内核还在往里写、用户态已经没人读。</p>
+<p><img src="/post-images/kfw-runtime.png" alt="运行时配置闭环与后台抓包" /></p>
+<h2 id="heading-1">验证纪律，以及诚实的边界</h2>
+<p>这个项目我始终在 VMS.md 里保留两类记录：<strong>实测通过</strong>的和<strong>当前拓扑没法干净验证</strong>的。</p>
+<p>比如限速那条，client0 用 <code>ping -f -c 500 -i 0.002</code> 洪泛，实测 45.2% 丢包，FW 日志持续刷 <code>RATE LIMIT</code>；NAT 用 <code>nft list table ip kfw_nat</code> 确认退出后表被删干净；MultiWAN 探活发现 NAT 网关的 53 端口不监听，改成 8.8.8.8:53 才全 UP。这些都是真接线跑出来的数字。</p>
+<p>MultiWAN 的 down→切换则老实记着“无法在当前同网段 NAT 拓扑干净模拟”——wan0 和 wan1 共用 <code>10.0.2.0/24</code>，移除 wan0 的 IP 会把共享链路一起搞断，wan1 也跟着 DOWN。切换命令本身验证过，但真正的多链路故障转移需要独立 WAN 网段。</p>
+<p>还有 PBR 的两个坑：命名路由表 <code>kfw_pbr_N</code> 没在 <code>rt_tables</code> 注册，<code>ip route ... table kfw_pbr_0</code> 报 <code>table id value is invalid</code>，改成数字表 <code>100+idx</code>；幂等检查用 <code>ip rule show lookup 100</code> 会误命中系统自带的 lookup 100 规则，改成全量 <code>ip rule show</code> 后精确匹配 <code>from &lt;src&gt; lookup &lt;table&gt;</code>。</p>
+<p>写防火墙这类东西，我越来越觉得“跑通了”和“验证过了”是两件事。前者说明代码没崩，后者意味着知道它在什么条件下不成立——后面这些边界记录，可能比功能列表更有价值。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/rust/" class="post-tag"># rust</a>
+    
+        <a href="/tag/wang-luo-bian-cheng/" class="post-tag"># 网络编程</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/aspirectf-ai-ctf-platform-journey/">
+            <span>上一篇</span>
+            <strong>AspireCTF：让 AI 自动解 CTF，难的是解题之外的事</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/privchat-protocol-pivot-and-tradeoffs/">
+            <span>下一篇</span>
+            <strong>PrivChat：一次协议推倒重来，和一串&#34;正确方案&#34;的妥协</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

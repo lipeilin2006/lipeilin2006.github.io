@@ -300,6 +300,132 @@
 
     <body>
         
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": "Re.Pilit&#39;s Blog",
+      "description": "404 Not Found",
+      "keywords": "",
+      "url": "https://lipeilin2006.github.io"
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "PureRpc：抽象层一次定死，实现层反复重写",
+      "description": "PureRpc 是我做的 .NET RPC 框架。第一次上传的时候，它就已经有抽象层、source generator、四种序列化、四种传输、测试和 benchmark——不是从零摸出来的，是带着一套想清楚的结构落地的。 后面 23 次提交里，抽象层几乎没动过。真正反复重写的是它下面的东西：协议格式、传输实现、对象池、编解码。回头看，这恰好验证了一件事——接...",
+      "keywords": ".NET, RPC",
+      "url": "/post/purerpc-abstraction-and-rewrites/",
+      
+      "published": "2026-12-09T14:20:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的",
+      "description": " card-verify 是我做的一套软件授权/卡密验证系统。发卡、激活、校验、踢设备，全走一个 Cloudflare Worker；被授权的程序集成一个 Rust SDK，启动时验证卡密和设备身份。仓库里五个部分——Worker 后端、Rust SDK、两个管理器（egui 和 Tauri）、一个命令行验证程序。 这项目没有 README，提交也只有三条—...",
+      "keywords": "rust, 安全工程",
+      "url": "/post/card-verify-license-protocol-journey/",
+      
+      "published": "2026-12-09T14:10:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "k-firewall-dashboard：给防火墙写界面，难的不是画图",
+      "description": " k-firewall-dashboard 是 k-firewall 的 Web 管理面板。仓库只有一次提交，没有 README，代码结构很直白：一个 Rust 的 BFF（Backend For Frontend）在 src/，一个 Vue 3 前端在 frontend/。 功能上有 11 个页签：概览、规则、连接追踪、应用管理、JA4+ 指纹、接口、告警...",
+      "keywords": "rust, 前端",
+      "url": "/post/k-firewall-dashboard-bff-journey/",
+      
+      "published": "2026-12-09T14:05:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "AspireCTF：让 AI 自动解 CTF，难的是解题之外的事",
+      "description": " AspireCTF 是我做的 CTF 自动化解题平台。提交一道题，平台在隔离沙箱里跑 OpenCode CLI（一个 AI 编程 Agent），让它自己审计源码、打目标、拿 flag，全程实时回传日志，最后自动捕获 flag、生成 writeup。 技术栈是 .NET Aspire + ASP.NET Core Blazor + Podman + Post...",
+      "keywords": ".NET, AI 应用",
+      "url": "/post/aspirectf-ai-ctf-platform-journey/",
+      
+      "published": "2026-12-09T14:00:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的",
+      "description": " k-firewall 是我写的一套 Rust + eBPF 下一代防火墙。工作区里四个 crate：k-firewall-ebpf 是 XDP/TC 数据面，k-firewall-common 放两边共享的 map 结构，k-firewalld 是控制面 daemon 加 WebAPI，k-firewall-cli 是命令行。功能上该有的都有——zon&amp;h...",
+      "keywords": "rust, 网络编程",
+      "url": "/post/k-firewall-ebpf-ngfw-journey/",
+      
+      "published": "2026-12-09T13:55:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "PrivChat：一次协议推倒重来，和一串&#34;正确方案&#34;的妥协",
+      "description": " PrivChat 是我做的端到端加密聊天工具。iroh/QUIC 传输，mailbox 节点投递，可选洋葱路由，双棘轮前向保密，SQLCipher 加密本地数据，Tauri 2 一套代码出桌面和 Android。 要是我按功能清单介绍它，你会错过真正值得写的部分。8 月到 11 月这 87 次提交里，最有意思的不是“加了什么”，而是两次推倒重来和**一串妥...",
+      "keywords": "rust, 加密通信",
+      "url": "/post/privchat-protocol-pivot-and-tradeoffs/",
+      
+      "published": "2026-12-09T13:50:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的",
+      "description": " zero 是我做的一个远程 shell 工具。基于 iroh，思路像 SSH，但没有公网 IP、端口转发这些麻烦——两端各生成一个 endpoint id，连上就能开一个远端 PTY。 从 11 月 4 日初始提交到 11 月 11 日，一周多写了 30 多次提交。回头翻，几乎每条都在讲同一件事：遇到了什么问题，为什么这么改。我还专门写了份 `docs/R...",
+      "keywords": "rust, 网络编程",
+      "url": "/post/zero-iroh-remote-shell-journey/",
+      
+      "published": "2026-12-09T13:35:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE",
+      "description": " 前三篇把层、损失都手写完了，但它们还是散件。这一篇是收官：04 用自动微分把梯度从 loss 一路传回参数，05 把前面所有零件组合成真正现代的架构——Pre-LN Transformer Block 和 top-k MoE。 这两章是全课难度的高点，也是前面所有 shape 直觉和梯度经验的兑现。 ![从计算图到 Transformer](/post-i...",
+      "keywords": "Python, 深度学习",
+      "url": "/post/learn-ai-04-autograd-to-transformer/",
+      
+      "published": "2026-12-09T13:25:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "用 NumPy 手写深度学习 03：损失函数、数值稳定与目标选择",
+      "description": " 前两篇把“层”讲完了。可层只决定信息怎么流动，损失函数才定义模型真正优化的目标。这一篇对应课程 03，三种损失、三个子章节：回归损失、分类损失、对比损失。 这一章最值得学的不是公式本身，是两件事——怎么让极端输入下也不溢出，以及怎么根据任务选对目标。课程对每一种损失都手写前向和反向，再用数值梯度校验，所以这些公式不是抄来的，是被验证过的。&amp;hellip; ...",
+      "keywords": "Python, 深度学习",
+      "url": "/post/learn-ai-03-loss-functions/",
+      
+      "published": "2026-12-09T13:20:00+08:00",
+      "author": ""
+    }
+    
+    ,{
+      "@type": "BlogPosting",
+      "title": "用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置",
+      "description": " 上一篇建立了 shape 契约和“矩阵即变换”的直觉。这一篇进入 02：把深度网络里最常见的四种层拆开，看它们各自在对特征做什么。 课程把这一章拆成四个能独立运行的子章节（02.1 到 02.4），每种层都手写前向、反向，再拿中心差分验证梯度。这一篇不堆公式，而是抓每种层最本质的那一点——它的归纳偏置：你假设特征之间有什么结构，层就会怎样&amp;hellip; ...",
+      "keywords": "Python, 深度学习",
+      "url": "/post/learn-ai-02-network-layers/",
+      
+      "published": "2026-12-09T13:15:00+08:00",
+      "author": ""
+    }
+    
+  ]
+}
+</script>
+
             <script>
                 (function () {
                     const getSystemTheme = () => {
@@ -409,8 +535,8 @@
 
 
                             <div class="moe-quote">
-                                <p class="moe-quote__text">“愿你成为自己的太阳，无需凭借谁的光。”</p>
-                                <p class="moe-quote__author">—— 佚名</p>
+                                <p class="moe-quote__text">“Nothing”</p>
+                                <p class="moe-quote__author">—— None</p>
                             </div>
 
 
@@ -428,8 +554,8 @@
                                         闪念
                                     </a>
                                 
-                                    <a class="menu-item" href="/archives">
-                                        归档
+                                    <a class="menu-item" href="/categories">
+                                        分类
                                     </a>
                                 
                                     <a class="menu-item" href="/tags">

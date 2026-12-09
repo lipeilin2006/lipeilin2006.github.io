@@ -1,0 +1,603 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="手写深度学习的第二篇：线性层、卷积与池化、归一化、注意力。四种层各自在对特征做什么？参数量与计算量随哪个维度增长？为什么没有最好的层，只有匹配数据结构的层。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/learn-ai-02-network-layers/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置","url":"https://lipeilin2006.github.io/post/learn-ai-02-network-layers/","description":"手写深度学习的第二篇：线性层、卷积与池化、归一化、注意力。四种层各自在对特征做什么？参数量与计算量随哪个维度增长？为什么没有最好的层，只有匹配数据结构的层。","datePublished":"2026-12-09T13:15:00+08:00","dateModified":"2026-12-09T13:21:29+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/learn-ai-02-network-layers/","name":"用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置","position":2}]}</script>
+<meta property="og:title" content="用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置">
+<meta property="og:description" content="手写深度学习的第二篇：线性层、卷积与池化、归一化、注意力。四种层各自在对特征做什么？参数量与计算量随哪个维度增长？为什么没有最好的层，只有匹配数据结构的层。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/learn-ai-02-network-layers/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/learn-ai-02-network-layers/">
+<meta name="twitter:title" content="用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置">
+<meta name="twitter:description" content="手写深度学习的第二篇：线性层、卷积与池化、归一化、注意力。四种层各自在对特征做什么？参数量与计算量随哪个维度增长？为什么没有最好的层，只有匹配数据结构的层。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        用 NumPy 手写深度学习 02：四种网络层，四种归纳偏置
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 6 分钟阅读 •
+                        
+                            <a href="/category/shen-du-xue-xi/" class="mod-post__category">
+                                深度学习
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/python/">
+                                Python
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/shen-du-xue-xi/">
+                                深度学习
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p>上一篇建立了 shape 契约和“矩阵即变换”的直觉。这一篇进入 <code>02</code>：把深度网络里最常见的四种层拆开，看它们<strong>各自在对特征做什么</strong>。</p>
+<p>课程把这一章拆成四个能独立运行的子章节（<code>02.1</code> 到 <code>02.4</code>），每种层都手写前向、反向，再拿中心差分验证梯度。这一篇不堆公式，而是抓每种层最本质的那一点——它的<strong>归纳偏置</strong>：你假设特征之间有什么结构，层就会怎样去混合它们。</p>
+<p><img src="/post-images/ai-layer-bias.png" alt="四种层的混合范围" /></p>
+<p><em>图：Linear 混合全部输入、Conv 只看局部窗口、Norm 逐样本稳定尺度、Attention 由内容决定全序列混合。</em></p>
+<h2 id="heading">线性层：全局混合，最朴素也最通用</h2>
+<p><code>02.1</code> 的线性层就是 <code>y = xWᵀ + b</code>，参数形状 <code>(out, in)</code>。反向是三个公式：</p>
+<pre><code class="language-text">dW = grad_outᵀ @ x      (out, B) @ (B, in) -&gt; (out, in)
+db = grad_out.sum(0)    沿 batch 求和
+dx = grad_out @ W       (B, out) @ (out, in) -&gt; (B, in)
+</code></pre>
+<p>看着简单，但课程在两个地方埋了教学点。</p>
+<p>一是<strong>初始化</strong>。用 Xavier 均匀分布，<code>limit = sqrt(6/(D_in+D_out))</code>。为什么不全零？因为同一层的所有输出神经元会得到完全相同的梯度，永远学不到不同特征——这就是对称性破坏问题。为什么是这个范围？它让前向激活与反向梯度的方差大致守恒。</p>
+<p>二是<strong>缓存输入</strong>。<code>forward()</code> 把 <code>x</code> 存进 <code>self.cache</code>，因为 <code>dW = grad_outᵀ @ x</code> 需要前向时的输入。这是所有手写反向层的共同结构——前向不只是算输出，还要为反向保存中间量。</p>
+<p>课程用一个带噪声的线性回归 <code>y = 2·x1 - 3·x2 + 1 + noise</code> 来验证：梯度和 SGD 更新都写对了的话，学到的权重应该接近 <code>[[2, -3]]</code>、偏置接近 <code>1</code>。这是个很聪明的自测——用已知解析解反推实现正确性。</p>
+<p>线性层的归纳偏置是“<strong>每个输出都是全部输入的加权和</strong>”，没有结构假设。它参数最多（<code>D_in × D_out</code>），但最通用，几乎每个网络的最后都接一个线性分类头。</p>
+<h2 id="--">卷积与池化：局部感受野 + 权重共享</h2>
+<p><code>02.2</code> 用最朴素的四重循环实现 Conv2D 和 MaxPool2D——不是为了速度，是为了让每一步都能跟公式一一对应，方便做数值梯度校验。生产环境会用 im2col 展开成矩阵乘法再交给 cuDNN，课程刻意不这么写。</p>
+<p>卷积的形状约定是 NCHW：</p>
+<pre><code class="language-text">x       : (N, C, H, W)
+weight  : (O, C, kh, kw)
+conv    : (N, O, Ho, Wo)   Ho = (H + 2p - kh) // s + 1
+</code></pre>
+<p>前向一句话说清：每个输出位置是“当前窗口与卷积核逐元素相乘再求和”。反向有两个高频错误，课程专门点出来。同一个卷积核在所有位置共享，所以 <code>dW</code> 要在所有窗口位置<strong>累加</strong>。同一个输入像素会被多个窗口使用，所以 <code>dx</code> 也要用 <code>+=</code> 累加，不能覆盖。</p>
+<p>这两条正是卷积反向最容易写错的地方——用 <code>=</code> 覆盖而不是 <code>+=</code> 累加，前向看着照样能跑，但梯度是错的，而且数值梯度校验会立刻抓出来。</p>
+<p>卷积的归纳偏置是“<strong>局部性 + 平移等变</strong>”：一个像素只影响附近的输出（局部感受野），同一组卷积核在整张图上滑动（权重共享）。这带来一个巨大好处——参数量公式 <code>O·C·k² + O</code> 里<strong>没有 H、W</strong>，分辨率再大参数也不涨。这就是卷积在图像上高效的根本原因，也是它不适合无结构全局数据（比如序列）的原因。</p>
+<h2 id="heading-1">归一化：稳定尺度，不改变形状</h2>
+<p><code>02.3</code> 实现 LayerNorm 和 RMSNorm。它们做的事很朴素：把每个样本最后一维的尺度重新标定，再叠一个可学习的仿射变换。</p>
+<pre><code class="language-text">LayerNorm:  mu = mean(x); var = mean((x-mu)²)
+            xhat = (x-mu)/sqrt(var+eps);  y = gamma·xhat + beta
+
+RMSNorm:    rms = sqrt(mean(x²)+eps)
+            y = gamma · x / rms
+</code></pre>
+<p>关键点：所有统计量都沿<strong>最后一维</strong>计算，与 batch 大小无关，因此天然适合变长序列。这也是 Transformer 普遍用 LayerNorm 而不用 BatchNorm 的原因。</p>
+<p>反向里最值得看的是 LayerNorm 的 <code>dx</code> 公式：</p>
+<pre><code class="language-python">dx = (dxhat - dxhat.mean(-1, keepdims=True)
+      - xhat * (dxhat * xhat).mean(-1, keepdims=True)) / std
+</code></pre>
+<p>减去 <code>mean(dxhat)</code> 是抵消“减均值”带来的梯度耦合；减去 <code>xhat·mean(dxhat·xhat)</code> 是抵消“除以标准差”带来的耦合。课程把这两项的含义写在注释里——这一行是 LayerNorm 反向的核心，背公式不如理解它在抵消什么。</p>
+<p><code>gamma</code> 初始化为 1、<code>beta</code> 初始化为 0，等于“一开始不改变表示”，让网络自己决定要放大平移多少。归一化层的归纳偏置是“<strong>每个样本独立地把自己的尺度稳住</strong>”，它几乎不改变表示的内容，只改变尺度，因此能插在网络的任何位置。</p>
+<h2 id="heading-2">注意力：内容驱动的全局混合</h2>
+<p><code>02.4</code> 是四种层里最复杂、也最有意思的：缩放点积注意力。</p>
+<pre><code class="language-text">scores = Q Kᵀ / sqrt(d_k)
+P      = softmax(scores + mask)
+O      = P V
+</code></pre>
+<p>除以 <code>√d_k</code> 不是装饰：点积的方差随 <code>d_k</code> 线性增长，不缩放会让 softmax 输入过大、分布过度尖锐，梯度接近 0。softmax 沿用第一篇的“减最大值”稳定化；掩码用布尔矩阵，被屏蔽的位置在 softmax 前填 <code>-1e9</code>（而不是 <code>-inf</code>，避免 <code>0·inf</code> 产生 NaN）。</p>
+<p>反向的核心是 softmax 的雅可比化简。课程把推导写得很清楚：</p>
+<pre><code class="language-text">dV = Pᵀ · dO
+dP = dO · Vᵀ
+dS = P ⊙ (dP - rowsum(dP ⊙ P))     softmax 反向的逐行形式
+dQ = dS · K / √d_k
+dK = dSᵀ · Q / √d_k
+</code></pre>
+<p>多头注意力 <code>MultiHeadAttention</code> 把输入 <code>(B,T,D)</code> 投影到 Q/K/V，拆成 <code>(B,H,T,d_head)</code>，每个头独立做注意力，再拼回去做输出投影。参数量 <code>4D²</code>，<strong>与头数无关</strong>——头数只改变怎么切分 D，不改变总量。</p>
+<p>注意力的归纳偏置是“<strong>每个 token 的输出由全序列内容动态决定</strong>”。它没有卷积的局部性假设，代价是计算量 <code>≈4T²D</code>，随序列长度平方增长。这个平方项，正是后面所有高效注意力研究的起点。</p>
+<h2 id="heading-3">四种层放在一起看</h2>
+<p>课程 <code>02</code> 的总览 <code>compare.py</code> 只做“形状与预算的会计”，不训练模型。把四种层并排列出来，差异一目了然：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>混合范围</th>
+<th>参数共享</th>
+<th>参数量</th>
+<th>典型场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linear</td>
+<td>全部输入特征</td>
+<td>无</td>
+<td><code>D_in·D_out</code></td>
+<td>分类头、投影</td>
+</tr>
+<tr>
+<td>Conv</td>
+<td>局部窗口</td>
+<td>空间共享</td>
+<td><code>O·C·k²</code></td>
+<td>图像、语音</td>
+</tr>
+<tr>
+<td>Norm</td>
+<td>逐样本</td>
+<td>无</td>
+<td><code>2D</code></td>
+<td>稳定训练</td>
+</tr>
+<tr>
+<td>Attention</td>
+<td>全序列</td>
+<td>内容决定</td>
+<td><code>4D²</code></td>
+<td>NLP、多模态</td>
+</tr>
+</tbody>
+</table>
+<p>没有最好的层，只有匹配数据结构的层：图像有局部和平移结构，用卷积；序列没有关系先验，让注意力自己从内容里学。课程的建议是每学完一种层，回到这张表，用自己的话复述它的归纳偏置。</p>
+<p>到这里每种层都能独立前向、反向、通过数值校验了。但把它们串起来训练，还缺两样东西——损失函数定义目标，自动微分串起梯度。下一篇先讲损失函数，尤其是那些让“大 logits 也不溢出”的数值技巧。</p>
+<blockquote>
+<p>本系列所有公式与结论均来自课程实现，四种层的反向都经过中心差分梯度校验（<code>python -m pytest -q tests</code>）。</p>
+</blockquote>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/python/" class="post-tag"># Python</a>
+    
+        <a href="/tag/shen-du-xue-xi/" class="post-tag"># 深度学习</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/learn-ai-03-loss-functions/">
+            <span>上一篇</span>
+            <strong>用 NumPy 手写深度学习 03：损失函数、数值稳定与目标选择</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/learn-ai-01-shape-and-linear-transform/">
+            <span>下一篇</span>
+            <strong>用 NumPy 手写深度学习 01：先建立 shape 直觉，再把矩阵看成变换</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

@@ -1,0 +1,599 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="一个驱动加载工具链的演进记录：为什么放弃自签名与泄露签名，怎样筛选仍有效的 WHQL 漏洞驱动，以及最终为什么用 Rust 重写整个加载核心。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记","url":"https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/","description":"一个驱动加载工具链的演进记录：为什么放弃自签名与泄露签名，怎样筛选仍有效的 WHQL 漏洞驱动，以及最终为什么用 Rust 重写整个加载核心。","datePublished":"2026-12-09T12:47:00+08:00","dateModified":"2026-12-09T13:20:33+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/","name":"从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记","position":2}]}</script>
+<meta property="og:title" content="从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记">
+<meta property="og:description" content="一个驱动加载工具链的演进记录：为什么放弃自签名与泄露签名，怎样筛选仍有效的 WHQL 漏洞驱动，以及最终为什么用 Rust 重写整个加载核心。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/">
+<meta name="twitter:title" content="从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记">
+<meta name="twitter:description" content="一个驱动加载工具链的演进记录：为什么放弃自签名与泄露签名，怎样筛选仍有效的 WHQL 漏洞驱动，以及最终为什么用 Rust 重写整个加载核心。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        从黑签到 WHQL 漏驱：driver-toolkit 的技术选型与开发手记
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 6 分钟阅读 •
+                        
+                            <a href="/category/nei-he-qu-dong/" class="mod-post__category">
+                                内核驱动
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/rust/">
+                                rust
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/nei-he-kai-fa/">
+                                内核开发
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/an-quan-yan-jiu/">
+                                安全研究
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p><code>driver-toolkit</code> 我其实写过一版笔记。写完自己重读，越读越觉得不对劲——我花了大篇幅讲它分了几个 crate、每个模块干什么。可这些东西翻翻目录就知道了，没必要写成文章。</p>
+<p>真正值得写的，是它为什么长成现在这个样子。</p>
+<p>签名路线换过。驱动候选换过。连实现语言都换过。每一轮转向背后，都卡着一个很具体的坎。想把这些讲清楚，比列目录有意思多了。</p>
+<p><img src="/post-images/dt-evolution.png" alt="技术选型的三次转向" /></p>
+<p><em>图：签名路线、驱动候选、实现语言——三次转向各自解决了不同的问题。</em></p>
+<h2 id="heading">一开始，我想自己签一个驱动</h2>
+<p>想法很朴素：自己签个驱动，让它替我们干内核态的活。</p>
+<p>实验室里能跑。但很快撞上三堵墙。</p>
+<p>第一堵是证书会失效。黑签用的黑产证书、泄露的正规证书，生命周期压根不在自己手里。哪天被撤销了，之前所有产物一起作废，内核直接甩一个 <code>0xC0000603</code> 过来，加载都不带商量的。</p>
+<p>第二堵是环境太挑。测试签名模式、调试模式这些开关，目标环境里未必打得开。一旦要求对方「先关掉代码完整性」，这工具就不通用了——等于把麻烦转嫁给了用的人。</p>
+<p>第三堵最要命：不可重复。今天能用的证书，明天可能就不能用了。一个每次都得重新找签名的方案，根本没法沉淀成能维护的工程。</p>
+<p>想明白一件事：问题的关键不是“能不能签进去”，而是<strong>这个选择明天还成不成立</strong>。</p>
+<p>结论来得很快——别把签名校验当成要突破的对象，把它当成既定前提。</p>
+<h2 id="heading-1">那换个思路：借一个已经签名成功的驱动</h2>
+<p>签名这条路堵死之后，问题就变成了：能不能找一个本身就通过签名校验、能正常加载，但自己有缺陷的驱动，让它提供我们要的内存读写能力？</p>
+<p>这就是常说的 BYOVD——自带漏洞驱动。</p>
+<p>好处很实在。驱动带着有效 WHQL 签名，加载路径根本不用绕过；候选是公开存在的历史驱动或工具附带组件，来源查得到；不同厂商的实现天然形成冗余，这个被撤了还有别的。</p>
+<p>代价也清楚：我们依赖的是第三方驱动的毛病，所以候选池得一直维护。说白了，不是“一劳永逸”，是把一个不可控因素换成了一个可控性强得多的因素。</p>
+<p>早期仓库里有两个 PowerShell 脚本就是干这活的：一个从打包的驱动数据库里把候选镜像抽出来，另一个按能力标记筛选、生成 <code>assets/drivers/</code> 下的文件。后来“清理上游引用”那次提交把它们删了——候选池一旦定型，过程脚本就没必要跟着代码继续走。留下的只有最终筛选结果。</p>
+<h2 id="heading-2">二十多个候选，最后只留下七个</h2>
+<p>候选从来不是越多越好。早期数据库里有二十多个 provider，真正留下来的只有七个。筛的时候我心里就三条线。</p>
+<p><img src="/post-images/dt-filter-funnel.png" alt="漏洞驱动候选的筛选漏斗" /></p>
+<p><em>图：三条筛选标准，以及被淘汰的候选类型。</em></p>
+<p><strong>先看签名还有效不管用。</strong> 这一条直接刷掉了一批熟脸：Intel NAL、EneIo64、DirectIo64、EtdSupport、AsrDrv107。它们的证书已经被微软撤销，在当前系统版本上必然加载失败。源码注释里我专门记了这件事，省得以后有人好心把它们“修回来”。</p>
+<p><strong>再看原语是不是真的能用。</strong> 签名有效不等于能力可用。CORMEM 和 PGRHostControl 在内核写这一项上栽了；EleetX1 更糟，暴力扫物理内存的时候直接把机器打蓝屏。这类候选最阴的地方在于——静态检查阶段它们看着完全合格，非得跑起来才露馅。</p>
+<p><strong>最后看版本覆盖和冗余。</strong> 留下的是六个做过端到端验证的 provider，再加一个 Kinkajou。编号 0 到 6，每个模块自己持有镜像、IOCTL 封装和能力定义；上游原始的编号只在文件名里留了点痕迹。</p>
+<p>我后来把这事理解成一种挺朴素的“漏洞驱动考古”——不去找最新的 0day，就在公开、可复现、签名还有效的历史样本里，挑出功能刚好够用、行为足够稳的那一小撮。</p>
+<p>为什么稳定性排在能力前面？因为整条加载链路里最贵的失败是蓝屏，不是报错。报错你能重试，蓝屏得重启。</p>
+<h2 id="victim-">Victim 那边，为了一个版本差异逆向了一把</h2>
+<p>provider 负责写内存，victim 负责提供被改写的执行入口。项目用的 victim 是 PROCEXP152，对应三个构建：1627、1702、1712。</p>
+<p>1712 的来历有点特别。它不是现成的样本，是我从当时 Process Explorer 17.14 的安装包里抠出来，再用 IDA 逆出来的。逆向的重点是分发函数的机器码特征——加载器得靠这段特征定位改写点。</p>
+<p>麻烦出在 17.12：它的函数序言多了一个栈 cookie，跟旧版本不共享同一份特征。结果就是三个构建只能各自维护自己的镜像 blob 和签名，按 <code>1712 → 1702 → 1627</code> 的顺序挨个试。</p>
+<p>这里我给自己立了条死规矩：调用方要是显式指定了 victim 版本，加载器绝不悄悄回退到别的版本。为什么？因为测试矩阵要靠版本号归因。一个“悄悄换成功了”的结果，比明明白白失败还糟——你都不知道它到底是怎么成的。</p>
+<h2 id="-rust-">为什么最后用 Rust 重写</h2>
+<p>核心最早是 C++ mapper 的移植。移植到一半我就发现，很多复杂度根本不来自算法，来自表达方式。</p>
+<p>能力表里的 <code>NULL</code> 回调，调用方必须记得检查——忘了就炸。成功、驱动级失败、装载级失败混在同一个返回值里，光看返回值分不清驱动到底有没有跑起来。临时目录、工作目录、设备句柄、helper 驱动的清理，散落在各条路径上，改一处漏三处。</p>
+<p>Rust 没让这些问题凭空消失，但它给了更合适的工具。</p>
+<p><code>dt-loader</code> 的 <code>[dependencies]</code> 是空的。NT API 声明、PE 解析、Shellcode 组装、Superfetch 查询，全自己实现，行为边界完全自持。<code>NULL</code> 回调变成 <code>Option&lt;fn(...)&gt;</code>，缺失的能力你必须显式处理，编译器会盯着你。错误分成三类：<code>DriverEntry(status)</code>、<code>ScLoad(status)</code>、<code>Setup(reason)</code>，一眼就能看出驱动到底跑没跑起来。结构布局用编译期常量断言固定，Shellcode 头和载荷头要是错位，构建阶段就报，不会拖到内核里去炸。</p>
+<p>说句公道话，这不是语言优越论。单纯把 C++ 翻译成 Rust 没任何意义。真正值钱的是借这次重写，把“哪类失败能继续、哪类失败必须停”这件事，写进类型和控制流里。</p>
+<h2 id="heading-3">五次提交，每一步都在补一个坑</h2>
+<p>仓库的提交历史很短，但每一步背后都对应一个明确的痛点。</p>
+<table>
+<thead>
+<tr>
+<th>日期</th>
+<th>提交</th>
+<th>解决的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-10-09</td>
+<td>初始三工程</td>
+<td>C++ 核心移植，GUI + 测试驱动跑通链路</td>
+</tr>
+<tr>
+<td>2026-10-10</td>
+<td>构建期加密</td>
+<td>明文镜像留在可执行文件里，静态特征太明显</td>
+</tr>
+<tr>
+<td>2026-10-11</td>
+<td>清理上游引用 + VMProtect</td>
+<td>移除候选挖掘脚本，保护解密/暂存路径</td>
+</tr>
+<tr>
+<td>2026-10-13</td>
+<td>修复 GUI 载荷密钥</td>
+<td>各 GUI 必须用自己构建脚本生成的密钥解码</td>
+</tr>
+<tr>
+<td>2026-10-13</td>
+<td>fastload + 打包器</td>
+<td>把“选镜像、点加载”压缩成“打开就加载”</td>
+</tr>
+</tbody>
+</table>
+<p><img src="/post-images/dt-timeline.png" alt="五次提交时间线" /></p>
+<p><em>图：每一步提交都对应一个被真实使用过程暴露出来的痛点。</em></p>
+<p>最后两步特别典型——是“用起来之后才发现的”。交互流程跑顺了，真正高频的操作其实是反复验证同一个测试驱动。于是就有了把载荷直接嵌进 exe 的一次性加载器，还有帮人重新打包的 GUI。</p>
+<p>加密那一步也值得多说两句。每次构建生成新的 256 位主密钥，每个文件拿文件名哈希当 IV，加密完立刻 round-trip 校验一遍。源码对它的定位很诚实——<strong>这是混淆，不是保密</strong>。密钥跟着二进制分发，内存转储照样能拿到明文，目的只是让静态扫描找不到已知镜像特征。VMProtect marker 做成了默认关闭的 feature，不开的时候一个 SDK 都不链，保护方案没有污染基础构建。</p>
+<h2 id="heading-4">那些只写在注释里的经验</h2>
+<p>不管路线怎么换，有几条经验一直留着。</p>
+<p><img src="/post-images/dt-load-chain.png" alt="加载链路与终止条件" /></p>
+<p><em>图：provider 链的终止条件是“payload 有没有跑起来”，而不是“有没有报错”。</em></p>
+<p>payload 一旦报告 <code>DriverEntry</code> 状态，provider 链立刻停。那是驱动自己的结论，换一个 provider 也不会变；只有“根本没跑到目标代码”才算链内失败。</p>
+<p>手动 map 曾让机器蓝屏过两次，原因我后来才定位到：CPU 在 write→execute 那个窗口里，碰了正在被改写的分发函数。所以保留了一条确定性的服务加载路径兜底——这不是偷懒，是对未知时序买的保险。</p>
+<p>victim 重新加载后基址可能变，provider 释放时必须清 Superfetch 缓存，不然旧页映射会指向错地址。测试驱动也得用 <code>--release</code> 构建，dev profile 出来的镜像会让内核栈溢出。</p>
+<p>这些东西，设计文档里写不出来。踩过，才会留在注释里。</p>
+<h2 id="heading-5">最后说一句</h2>
+<p>回头看，这套工具的每一次选型，其实都在回答同一个问题：<strong>这个选择放在明天、放在另一台机器上、放在证书被撤销之后，还成不成立？</strong></p>
+<p>放弃自签名，是因为证书的生命周期不属于自己。筛 WHQL 漏驱，是把不可控的“绕过”换成可枚举的“候选”。用 Rust 重写，是为了把失败路径和类型边界钉死。构建期加密和可选保护，是因为默认构建不该为防护方案买单。</p>
+<p>它没消除任何底层复杂性，只是把复杂性搬到了能被审阅、能被测试、能被解释的位置。这大概就是我觉得它值得记一笔的原因。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/rust/" class="post-tag"># rust</a>
+    
+        <a href="/tag/nei-he-kai-fa/" class="post-tag"># 内核开发</a>
+    
+        <a href="/tag/an-quan-yan-jiu/" class="post-tag"># 安全研究</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/kernel-script-architecture-journey/">
+            <span>上一篇</span>
+            <strong>从 IOCTL 到共享内存 ring：kernel-script 的架构演进手记</strong>
+        </a>
+    
+
+    
+        <div class="post-nav-card disabled">
+            <span>下一篇</span>
+            <strong>没有下一篇文章了~</strong>
+        </div>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

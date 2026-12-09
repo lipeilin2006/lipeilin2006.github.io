@@ -1,0 +1,557 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="手写深度学习收官篇：手写标量自动微分引擎 Value、SGD 动量与 AdamW、XOR 训练闭环，再把 LayerNorm、因果多头注意力、GELU、FFN 组合成 Pre-LN Transformer Block 与 top-k MoE。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE","url":"https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/","description":"手写深度学习收官篇：手写标量自动微分引擎 Value、SGD 动量与 AdamW、XOR 训练闭环，再把 LayerNorm、因果多头注意力、GELU、FFN 组合成 Pre-LN Transformer Block 与 top-k MoE。","datePublished":"2026-12-09T13:25:00+08:00","dateModified":"2026-12-09T13:21:39+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/","name":"用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE","position":2}]}</script>
+<meta property="og:title" content="用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE">
+<meta property="og:description" content="手写深度学习收官篇：手写标量自动微分引擎 Value、SGD 动量与 AdamW、XOR 训练闭环，再把 LayerNorm、因果多头注意力、GELU、FFN 组合成 Pre-LN Transformer Block 与 top-k MoE。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/">
+<meta name="twitter:title" content="用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE">
+<meta name="twitter:description" content="手写深度学习收官篇：手写标量自动微分引擎 Value、SGD 动量与 AdamW、XOR 训练闭环，再把 LayerNorm、因果多头注意力、GELU、FFN 组合成 Pre-LN Transformer Block 与 top-k MoE。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        用 NumPy 手写深度学习 04：从自动微分到 Transformer 与 MoE
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 6 分钟阅读 •
+                        
+                            <a href="/category/shen-du-xue-xi/" class="mod-post__category">
+                                深度学习
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/python/">
+                                Python
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/shen-du-xue-xi/">
+                                深度学习
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p>前三篇把层、损失都手写完了，但它们还是散件。这一篇是收官：<code>04</code> 用自动微分把梯度从 loss 一路传回参数，<code>05</code> 把前面所有零件组合成真正现代的架构——Pre-LN Transformer Block 和 top-k MoE。</p>
+<p>这两章是全课难度的高点，也是前面所有 shape 直觉和梯度经验的兑现。</p>
+<p><img src="/post-images/ai-training-to-transformer.png" alt="从计算图到 Transformer" /></p>
+<p><em>图：Value 计算图串起训练闭环，四种层再组合成 Pre-LN Block 与 MoE。</em></p>
+<h2 id="value-">手写标量自动微分：Value 引擎</h2>
+<p><code>04</code> 的核心是一个微型 <code>Value</code> 类，思路来自 micrograd。每个标量是一个节点，每次运算做三件事：记录父节点 <code>_prev</code>、运算名 <code>_op</code>，再注册一个局部反向闭包 <code>_backward</code>。</p>
+<pre><code class="language-python">c = a * b + a
+out = Value(c, (self, other), &quot;*&quot;)
+def _backward():
+    self.grad += other.data * out.grad   # 注意是 +=
+    other.grad += self.data * out.grad
+out._backward = _backward
+</code></pre>
+<p>分支处必须用 <code>+=</code> 而不是 <code>=</code>：同一个节点可能从多条路径收到梯度，要全部累加。这是自动微分最容易被忽略、也最致命的细节。</p>
+<p><code>backward()</code> 分三步。DFS 后序遍历，得到计算图的拓扑序；把 <code>loss.grad</code> 设为 1（<code>dL/dL = 1</code>）；再逆序遍历，依次执行每个节点的 <code>_backward</code>。</p>
+<p>为什么必须是逆拓扑序？因为一个节点可能被多条路径共享，得等所有下游贡献都算完，才能把它的梯度继续往前传。课程特意提醒：<strong>拓扑排序要是写成普通 DFS 前序，共享子图会在下游梯度算完前就回传</strong>——结果静默错误。<code>Value</code> 没有定义 <code>__eq__</code>/<code>__hash__</code>，所以 visited 集合用 <code>id(node)</code>。</p>
+<p>在这个引擎之上，课程搭了一个 <code>MLP</code>：<code>n_in → n_hidden → n_out</code>，隐藏层 tanh，输出层线性。所有参数都是 <code>Value</code> 节点，整个网络是一张可微的计算图。</p>
+<h2 id="-sgd--adamw">优化器：从 SGD 动量到 AdamW</h2>
+<p>有了梯度，还需要更新规则。<code>04</code> 实现两个优化器，它们只依赖参数的 <code>.data</code> 和 <code>.grad</code>，所以同一份代码既能更新标量 <code>Value</code>，也能更新 NumPy 数组。</p>
+<pre><code class="language-text">SGD      : θ ← θ - lr·g
+Momentum : v ← βv + g;  θ ← θ - lr·v
+AdamW    : m,v 指数滑动平均 + 偏差修正
+           先解耦衰减 θ ← θ(1-lr·wd)，再做自适应更新
+</code></pre>
+<p>AdamW 的两个关键点课程都点到了。一是<strong>偏差修正</strong>：训练初期 <code>m</code>、<code>v</code> 偏向 0，要除以 <code>(1-βᵗ)</code> 放大回来。二是<strong>解耦权重衰减</strong>：直接缩小参数 <code>θ ← θ(1-lr·wd)</code>，不把 <code>wd·θ</code> 塞进梯度；后者会退化成 Adam + L2，跟自适应学习率耦合——这正是 AdamW 论文要修正的问题。</p>
+<p>课程用一个很干净的实验收尾：在 XOR 上跑训练。SGD + 动量 2000 步后，四个样本的预测四舍五入成 <code>0/1/1/0</code>，loss 从 <code>2.027</code> 降到接近 0；AdamW 800 步就能收敛。XOR 是经典的非线性可分问题，能解它，说明前向、反向、更新整条链路都通了。</p>
+<p>训练循环里最容易踩的坑，课程列在 README 的“常见误区”里：<strong>忘记 <code>zero_grad</code></strong>（梯度跨 step 累加）、<strong>backward 前没把 loss 变成标量</strong>（只能从标量反传）、<strong>拓扑序写错</strong>。这些不是理论问题，是每次手写训练都会遇到的实操坑。</p>
+<h2 id="-pre-ln-transformer-block">组合成 Pre-LN Transformer Block</h2>
+<p>到了 <code>05</code>，前面所有零件第一次组合成一个现代架构。Pre-LN Block 的结构：</p>
+<pre><code class="language-text">a   = LN1(x)
+h   = x + Attn(a)      # 残差 1
+b   = LN2(h)
+out = h + FFN(b)       # 残差 2
+</code></pre>
+<p><strong>Pre-LN</strong> 指把归一化放在子层输入侧，而不是输出侧。这样残差主路保持“干净”——梯度有一条不被归一化干扰的高速公路。两条残差路径的梯度在 <code>x</code> 处相加，这是深层网络能训练起来的关键。</p>
+<p>FFN 是 <code>GELU(x W1 + b1) W2 + b2</code>。课程把 LayerNorm、GELU、因果多头注意力、FFN 分别实现、分别做数值梯度校验，然后才拼成 Block，并验证整个 Block 的输入梯度和因果性。</p>
+<p>因果注意力沿用了 <code>02.4</code> 的实现：掩码位置概率为 0，梯度自然也为 0。课程专门打印注意力矩阵，让你看到上三角确实是 0——“当前 token 看不到未来”。</p>
+<p>维度走一遍：<code>x: (B,T,D) → out: (B,T,D)</code>，H 个头每个 <code>d_head = D/H</code>。输入输出同形状，所以 Block 可以堆叠。</p>
+<h2 id="top-k-moe">top-k MoE：稀疏路由与负载均衡</h2>
+<p><code>05</code> 的后半是 Mixture-of-Experts：把一个大 FFN 拆成 E 个专家，每个 token 只激活 top-k 个，从而在参数量增长时保持单 token 计算量近似不变。</p>
+<pre><code class="language-text">logits   = x W_r                        (N, E)
+probs    = softmax(logits)
+order    = top-k(probs)
+gates    = 选中概率 / Σ选中概率          重新归一化
+y        = Σ gate_j · Expert_j(x)
+aux      = E · Σ_e frac_e · mean_p_e    负载均衡辅助损失
+</code></pre>
+<p>路由之后只让被选中的专家处理分配给自己的 token——这就是稀疏性的来源。课程用 <code>np.where(order == e)</code> 找出哪些 token 选中了专家 e，只对它们做前向，反向时再把梯度散射回去。</p>
+<p>三个细节值得记住。门控归一化的反向：<code>g = p/s</code> 的梯度需要归一化前的和 <code>s</code>，不是 1，课程缓存 <code>denom</code> 就是这个原因。专家梯度只对分配给自己的 token 计算，稀疏但正确。还有 top-1 的门控恒为 1——重新归一化后 <code>g = p/p = 1</code>，所以 router 梯度精确为 0。README 特别注明“这不是 bug”，想观察路由学习，得用 <code>top_k ≥ 2</code>。这种把反直觉现象直接写清楚的注释，是这套课程很用心的体现。</p>
+<p>负载均衡辅助损失 <code>aux = E·Σ frac·p</code> 在均衡时约为 1，越不均衡越大，通常以 <code>α ≈ 0.01</code> 的系数加入总损失，防止路由塌缩到少数专家。课程验证了“负载越不均衡 aux 越大”，并对 router 梯度做了数值校验。</p>
+<h2 id="heading">这一路走完，你得到了什么</h2>
+<p>课程在根 README 的结尾写了一个“学完之后”清单，我觉得是这套课最诚实的总结。</p>
+<p>看到一个层，先写出它的 shape 变化与参数量。手推常见层与损失的梯度，并解释数值稳定技巧。根据任务与数据分布选择损失函数。用自动微分与优化器搭起完整训练闭环。读懂并实现一个 Pre-LN Transformer Block 与 top-k MoE。</p>
+<p>这五条没有一条是“会调某个 API”，全部是理解层面的能力——这正是“手写”的价值。整门课 105 项测试、13 个独立 demo、13 份 PPT，每一层的反向都经过中心差分校验。它不是让你记住公式，而是让你<strong>能自己推出来、并能验证推得对不对</strong>。</p>
+<p>四篇笔记到这里就走完了从张量到 MoE 的整条线。想继续往下，课程 README 给了三个方向：在真实语料上训一个字符级语言模型、给 MoE 加 capacity factor 与 token dropping、把标量 <code>Value</code> 扩展到张量以替换手写反向。</p>
+<blockquote>
+<p>课程源码位于 <code>D:\Learn-AI</code>，13 章均可独立运行与测试。本系列所有公式与结论均来自课程实现，并经数值梯度校验。</p>
+</blockquote>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/python/" class="post-tag"># Python</a>
+    
+        <a href="/tag/shen-du-xue-xi/" class="post-tag"># 深度学习</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/zero-iroh-remote-shell-journey/">
+            <span>上一篇</span>
+            <strong>zero：一个不用公网 IP 的远程 shell，是怎么被真实使用逼着改出来的</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/learn-ai-03-loss-functions/">
+            <span>下一篇</span>
+            <strong>用 NumPy 手写深度学习 03：损失函数、数值稳定与目标选择</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

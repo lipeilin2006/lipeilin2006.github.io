@@ -1,0 +1,533 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>PureRpc：抽象层一次定死，实现层反复重写 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="我的 .NET RPC 框架开发手记——用 source generator 把接口变成 proxy 与 dispatcher、零运行时反射；把 transport 与 serializer 做成可插拔包；在一次次 benchmark 里把 HTTP/3 换成 raw QUIC、把帧协议对齐、删掉 1200 行重复代码，再把测试从 128 补到 223。抽象层稳定不变，改动都发生在接口以内。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"PureRpc：抽象层一次定死，实现层反复重写","url":"https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/","description":"我的 .NET RPC 框架开发手记——用 source generator 把接口变成 proxy 与 dispatcher、零运行时反射；把 transport 与 serializer 做成可插拔包；在一次次 benchmark 里把 HTTP/3 换成 raw QUIC、把帧协议对齐、删掉 1200 行重复代码，再把测试从 128 补到 223。抽象层稳定不变，改动都发生在接口以内。","datePublished":"2026-12-09T14:20:00+08:00","dateModified":"2026-12-09T14:19:26+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/","name":"PureRpc：抽象层一次定死，实现层反复重写","position":2}]}</script>
+<meta property="og:title" content="PureRpc：抽象层一次定死，实现层反复重写">
+<meta property="og:description" content="我的 .NET RPC 框架开发手记——用 source generator 把接口变成 proxy 与 dispatcher、零运行时反射；把 transport 与 serializer 做成可插拔包；在一次次 benchmark 里把 HTTP/3 换成 raw QUIC、把帧协议对齐、删掉 1200 行重复代码，再把测试从 128 补到 223。抽象层稳定不变，改动都发生在接口以内。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/">
+<meta name="twitter:title" content="PureRpc：抽象层一次定死，实现层反复重写">
+<meta name="twitter:description" content="我的 .NET RPC 框架开发手记——用 source generator 把接口变成 proxy 与 dispatcher、零运行时反射；把 transport 与 serializer 做成可插拔包；在一次次 benchmark 里把 HTTP/3 换成 raw QUIC、把帧协议对齐、删掉 1200 行重复代码，再把测试从 128 补到 223。抽象层稳定不变，改动都发生在接口以内。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        PureRpc：抽象层一次定死，实现层反复重写
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 5 分钟阅读 •
+                        
+                            <a href="/category/default/" class="mod-post__category">
+                                默认分类
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/net/">
+                                .NET
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/rpc/">
+                                RPC
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <p>PureRpc 是我做的 .NET RPC 框架。第一次上传的时候，它就已经有抽象层、source generator、四种序列化、四种传输、测试和 benchmark——不是从零摸出来的，是带着一套想清楚的结构落地的。</p>
+<p>后面 23 次提交里，抽象层几乎没动过。真正反复重写的是它下面的东西：协议格式、传输实现、对象池、编解码。回头看，这恰好验证了一件事——<strong>接口划得对，实现就可以随便换</strong>。</p>
+<!-- more -->
+<p><img src="/post-images/pr-architecture.png" alt="PureRpc 的分层与可插拔" /></p>
+<h2 id="heading">抽象层：先把“不变的东西”定死</h2>
+<p>框架最上面是 <code>PureRpc.Abstractions</code>，里面全是接口和协议常量：<code>ISerializer</code>、<code>IClientTransport</code>、<code>IServerTransport</code>、<code>IRpcClient</code>、<code>IRpcServer</code>、<code>IServiceDispatcher</code>，加上 <code>RpcContext</code>、<code>ServiceBase</code>。</p>
+<p>这一层的取舍很明确：<strong>只放契约，不放实现</strong>。传输层想知道的只有“给我 requestId、方法名、负载，把它发出去”；序列化层想知道的只有“把对象变成字节、把字节变回对象”。谁都可以换，换的时候上面不用改一行。</p>
+<p>协议常量也集中在这里——服务名/方法名上限 256 字节，头部最多 64 个，单帧上限 64MB，消息类型 <code>Request=1 / Response=2 / Error=3 / Cancel=8</code>。把这些散落在五个传输实现里，是后面踩坑的根源；集中到一处，才有后来“十种传输文件共用一个 codec”的可能。</p>
+<h2 id="source-generator">source generator：把反射挪到编译期</h2>
+<p><img src="/post-images/pr-sourcegen.png" alt="source generator 一次生成三样东西" /></p>
+<p>客户端调用要以接口的形式呈现，服务端要能按方法名分发到实现。这两件事传统做法是运行时反射：扫程序集、找 attribute、建方法字典。我不想付这个代价，所以一开始就用增量 source generator。</p>
+<p>写一个 <code>[RpcService(&quot;calc&quot;)]</code> 接口，生成器在编译期产出三样东西。<code>ICalcServiceProxy</code> 实现同一个接口，把参数序列化、发帧、等响应、反序列化。<code>ICalcServiceDispatcher</code> 按方法名分发到你的实现类，把返回值写进响应帧。<code>ICalcServiceExtensions</code> 提供 <code>AddCalcService&lt;T&gt;()</code> / <code>AddCalcServiceProxy()</code> 接进 DI 容器。</p>
+<p>关键是——<strong>生成的代码里没有反射</strong>。后来加的东西也都塞进生成阶段。<code>IsOneWay</code> 标记的方法，代理直接 fire-and-forget，分发器不发响应。<code>RpcResult&lt;T&gt;</code> 返回类型，代理把失败包成 <code>RpcResult.Failure</code>，分发器检查 <code>IsSuccess</code> 决定写 error 帧还是正常响应。<code>[Authorize]</code> / <code>[AllowAnonymous]</code>，服务级和方法级的多个授权特性在生成代码里叠加成 AND 检查，角色之间取 OR，匿名标记整体跳过。</p>
+<p>把授权判断也编译进生成代码，是因为它跟分发逻辑天然长在一起——运行时再用反射套一层，既慢又容易漏。</p>
+<h2 id="heading-1">协议对齐：接口一致，不等于帧格式一致</h2>
+<p>抽象接口统一了，五个传输实现却各跑各的。5 月 20 日那次提交（<code>4e939a7</code>）就是在收拾这个烂摊子。</p>
+<p>TCP 服务端响应<strong>错用了 <code>Request=1</code> 类型</strong>，成功应该是 <code>Response=2</code>、错误是 <code>Error=3</code>。WebSocket 服务端<strong>静默忽略 cancel 帧</strong>，客户端取消了服务端还在跑。WebSocket 客户端响应最小长度检查写成了 10 字节，实际帧头是 13。HTTP/2 和 HTTP/3 把 <code>ConnectionId</code> 错设成了 <code>requestId</code>。</p>
+<p>这些 bug 有个共同点：单看每个传输都能跑通，只有把协议当成一个整体去对齐才看得见。这也是为什么我后来把帧的解析和序列化抽成了 <code>RpcFrameCodec</code>——<strong>协议必须是单一实现，不能靠五个文件各自“小心一点”</strong>。</p>
+<h2 id="http3--raw-quicbenchmark-">HTTP/3 → raw QUIC：benchmark 逼出来的重写</h2>
+<p><img src="/post-images/pr-performance.png" alt="性能不是调出来的，是量出来的" /></p>
+<p>同一批提交里我加了 HTTP/3 传输，用的是 ASP.NET Core Kestrel 的 QUIC。跑 benchmark 才发现它只有约 <strong>13K QPS</strong>，比 TCP 的 44.8K 差太远。</p>
+<p>于是 5 月 21 日直接换成 <code>System.Net.Quic</code> 自己写（<code>faafab0</code>）：单流多路复用，帧协议跟 TCP 完全一致，Kestrel 那层编排的开销全省掉，吞吐到了 <strong>25.6K</strong>。</p>
+<p>这次重写顺带修掉一串帧协议 bug。<code>headerTotal</code> 计算时多算了 <code>data.Length</code>，帧头长度错。<code>TryParseResponse</code> 按 <code>(17, totalLen-13)</code> 切片，否则多个响应共享一个 <code>PipeReader</code> 缓冲时会串数据。客户端响应解析缺 <code>totalLen &lt; 13</code> 的校验。KCP 的诊断日志写到了 stdout，污染协议流，改成 stderr。还有移除 <code>PendingRequest</code> 池化——它引发了版本竞态的 <code>InvalidOperationException</code>。</p>
+<p>最后一条后来又反转了：修好版本字段之后，池化被加了回来。<strong>优化必须建立在正确性上</strong>，这个来回本身就是记录。</p>
+<h2 id="-1200--95-">性能重构：删掉 1200 行，再补 95 个测试</h2>
+<p><code>73b3759</code> 那次提交标题是“Performance optimizations and code deduplication”，做了两件事。</p>
+<p>性能侧全是零分配细节：<code>TagList</code> 替代 <code>KeyValuePair[]</code>、减少 CTS 分配、<code>RpcContext</code> 的 Headers/Items 惰性初始化（不用就不建字典）、<code>ArrayPool&lt;byte&gt;</code> 复用帧缓冲、小的取消帧用 <code>stackalloc</code>、KCP 用 <code>SemaphoreSlim</code> 信号替代 <code>Task.Delay(1)</code> 轮询。</p>
+<p>去重侧更狠——抽出 <code>RpcProtocolConstants</code> 和 <code>RpcFrameCodec</code>、统一端点解析、合并扩展样板，删掉约 <strong>1200 行、占代码量 20%</strong>。紧接着 <code>3d930bc</code> 又抽了 <code>TransportRegistration</code> 和 <code>RpcHostedServiceBase</code>，把传输注册和生命周期管理的重复样板收拢。</p>
+<p>benchmark 最终稳定在：TCP 44.8K、WebSocket 33.5K、QUIC 25.6K、HTTP/2 24.5K、KCP 19.8K QPS。<code>run_benchmarks.py</code> 每个项目跑 10 次取中位数，gRPC 作对照一起跑——数字直接写进 commit message，不靠感觉。</p>
+<p>代码削了一半之后，测试反而要补上。<code>b2038f6</code> 一次加了 95 个测试方法，<code>128 → 223</code>，覆盖帧解析、上下文聚合、端点解析、对象池、协议常量、头部边界；<code>3384db9</code> 再给约 45 个文件、300 多个成员补上中英双语 XML 注释。13 个项目全部能 <code>dotnet pack</code> 出 NuGet 包。</p>
+<p><img src="/post-images/pr-evolution.png" alt="23 次提交：一条被 benchmark 推着走的线" /></p>
+<h2 id="heading-2">写在最后</h2>
+<p>PureRpc 的演进里没有戏剧性的推倒重来——抽象层从第一天起就对了，所以后面所有的重写都发生在接口以内：协议、传输、序列化、对象池，换了一个遍，业务代码一行没动。</p>
+<p>这大概是我做这个框架最大的收获：<strong>把“什么会变、什么不会变”分开，比把功能做全更重要</strong>。框架的价值不在于今天支持几种传输，而在于明天换掉某种传输时，上层完全无感。</p>
+<p>内容聚焦架构与工程取舍。想看具体 API，仓库 README 有 Quick Start。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/net/" class="post-tag"># .NET</a>
+    
+        <a href="/tag/rpc/" class="post-tag"># RPC</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <div class="post-nav-card disabled">
+            <span>上一篇</span>
+            <strong>已经是第一篇文章了~</strong>
+        </div>
+    
+
+    
+        <a class="post-nav-card next" href="/post/card-verify-license-protocol-journey/">
+            <span>下一篇</span>
+            <strong>card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

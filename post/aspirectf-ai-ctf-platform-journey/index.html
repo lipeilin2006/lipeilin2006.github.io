@@ -1,0 +1,546 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>AspireCTF：让 AI 自动解 CTF，难的是解题之外的事 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="我的 CTF 自动化解题平台 AspireCTF 的开发手记：用 .NET Aspire + Blazor 搭平台，让 OpenCode CLI 在一题一容器的沙箱里自动解题，以及执行器降级链、会话续接、SSE 日志流、AGENTS.md 收尾约束和一键部署这些真正耗时的工程细节。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"AspireCTF：让 AI 自动解 CTF，难的是解题之外的事","url":"https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/","description":"我的 CTF 自动化解题平台 AspireCTF 的开发手记：用 .NET Aspire + Blazor 搭平台，让 OpenCode CLI 在一题一容器的沙箱里自动解题，以及执行器降级链、会话续接、SSE 日志流、AGENTS.md 收尾约束和一键部署这些真正耗时的工程细节。","datePublished":"2026-12-09T14:00:00+08:00","dateModified":"2026-12-09T13:44:17+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/","name":"AspireCTF：让 AI 自动解 CTF，难的是解题之外的事","position":2}]}</script>
+<meta property="og:title" content="AspireCTF：让 AI 自动解 CTF，难的是解题之外的事">
+<meta property="og:description" content="我的 CTF 自动化解题平台 AspireCTF 的开发手记：用 .NET Aspire + Blazor 搭平台，让 OpenCode CLI 在一题一容器的沙箱里自动解题，以及执行器降级链、会话续接、SSE 日志流、AGENTS.md 收尾约束和一键部署这些真正耗时的工程细节。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/">
+<meta name="twitter:title" content="AspireCTF：让 AI 自动解 CTF，难的是解题之外的事">
+<meta name="twitter:description" content="我的 CTF 自动化解题平台 AspireCTF 的开发手记：用 .NET Aspire + Blazor 搭平台，让 OpenCode CLI 在一题一容器的沙箱里自动解题，以及执行器降级链、会话续接、SSE 日志流、AGENTS.md 收尾约束和一键部署这些真正耗时的工程细节。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        AspireCTF：让 AI 自动解 CTF，难的是解题之外的事
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 9 分钟阅读 •
+                        
+                            <a href="/category/default/" class="mod-post__category">
+                                默认分类
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/net/">
+                                .NET
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/ai-ying-yong/">
+                                AI 应用
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p>AspireCTF 是我做的 CTF 自动化解题平台。提交一道题，平台在隔离沙箱里跑 OpenCode CLI（一个 AI 编程 Agent），让它自己审计源码、打目标、拿 flag，全程实时回传日志，最后自动捕获 flag、生成 writeup。</p>
+<p>技术栈是 .NET Aspire + ASP.NET Core Blazor + Podman + PostgreSQL，前端 MudBlazor，AI 侧用 OpenCode CLI 的 HTTP API。想法很直接。可真做起来才发现：<strong>让 Agent 开始解题只要几行代码，让它稳定地解题、把过程实时展示出来、还能在真实机器上一条命令部署，才是这个项目绝大部分工作量所在。</strong></p>
+<p>这篇按这个思路记，不写成功能清单。</p>
+<p><img src="/post-images/ctf-architecture.png" alt="AspireCTF 的分层" /></p>
+<p><em>图：Web 提交 →队列限流 →沙箱执行 →结构化日志回传，任务状态由 PostgreSQL 持久化。</em></p>
+<h2 id="-aspire--blazor">起点：为什么是 Aspire + Blazor</h2>
+<p>选 .NET Aspire 不是为了追新，是因为它正好解决这类项目最烦的部分——<strong>把一堆有依赖的服务编排起来</strong>。一个 CTF 解题平台至少要跑 PostgreSQL、API、Web，API 里还嵌着一个 Podman 服务。Aspire 的 AppHost 用几行 C# 把这些服务声明出来，本地 <code>dotnet run</code> 就能一起拉起来，Dashboard 里直接看健康状态、日志和端点。</p>
+<p>前端选 Blazor Server 而不是 React，是因为这项目几乎是“服务端状态的实时投影”：任务列表、执行日志、SignalR 推送都在服务端，Blazor 能直接复用 C# 的 DTO 和契约。我把 API 与 Web 共享的类型抽到 <code>AspireCTF.Contracts</code>——任务 DTO、状态文案都放这儿，<strong>一处改、两端同步</strong>，免得状态字符串在两个项目里各写一份然后慢慢漂移。UI 库用 MudBlazor，省掉自己搭组件库的时间。</p>
+<p>不过真正的核心不是这些框架，是<strong>沙箱执行器</strong>。这块花了我最多心思。</p>
+<h2 id="heading">执行器降级链：让它在各种机器上都能跑</h2>
+<p>沙箱有两个看似矛盾的要求：隔离（每题一个容器，互不干扰）和可移植（开发机、CI、生产服务器，环境都不一样）。我没押注单一方案，而是定义了 <code>ISandboxExecutor</code> 接口，写了三个实现，启动时逐个探测、选第一个可用的。</p>
+<p><img src="/post-images/ctf-executor-chain.png" alt="执行器降级链" /></p>
+<p><em>图：podman-api → podman-cli → simulation，启动探测，选第一个可用的。</em></p>
+<p><code>podman-api</code> 是首选。API 容器以 <code>--privileged</code> 运行，里面跑 <code>podman system service</code>，通过 <code>unix:///run/podman/podman.sock</code> 创建容器。走 API 而不是 shell 命令，省掉拼命令行和解析输出的麻烦。<code>podman-cli</code> 是退路——有些环境没有常驻的 podman service，那就直接调 <code>podman</code> 命令。<code>simulation</code> 是兜底，无沙箱、纯模拟，用来在本地开发和管道验证时测整条链路（它假装在解题，最后吐一个模拟 flag），默认关闭，得显式 <code>AllowSimulation=true</code> 才启用。</p>
+<p><code>ChainedSandboxExecutor</code> 负责探测：<code>EnsureSelectedAsync</code> 逐个调 <code>IsAvailableAsync()</code>，第一个返回 true 的记为 <code>_selected</code> 并锁定，后续不再重探；同时把全部可用执行器的名字记到 <code>AvailableNames</code>，供 <code>/api/system/info</code> 暴露。</p>
+<p>这里有个刻意的决定：<strong>三个都不可用，就明确报错，而不是退化成空跑</strong>。三个执行器共用一套 <code>Name / IsAvailable / RunAsync / RemoveContainer</code> 契约，Runner 完全不关心底层是 API 还是 CLI。这条抽象让“换执行器”变成配置问题，不是改代码。</p>
+<h2 id="heading-1">一题一容器：会话是怎么续上的</h2>
+<p>第一个能跑的版本，每次提交都新建容器、跑完就删。很快撞上两个问题：一是 Agent 解题往往分好几轮，重跑从零开始太浪费；二是 API 重启、任务重新入队时，之前的容器成了孤儿。</p>
+<p>现在的做法是把容器名做成<strong>确定性的</strong>：<code>ctf-sandbox-{taskId}</code>。任务出队时先确保这个容器存在——不存在就创建，存在就直接复用。工作目录挂到容器的 <code>/workspace</code>，OpenCode 的会话 id 存进 <code>/workspace/.opencode-session-id</code>。</p>
+<p><img src="/post-images/ctf-container-lifecycle.png" alt="一题一容器的生命周期" /></p>
+<p><em>图：确定性容器名 + workspace 持久化，重启/继续都回到同一个沙箱。</em></p>
+<p>于是同一任务再次提交（continue，或 API 重启后重入队），容器名不变，读到 <code>.opencode-session-id</code>，恢复会话接着解，而不是重新审计一遍。单题超时（默认 600 秒）只取消本次运行，<strong>容器和工作区都保留</strong>，下次还能续。只有 <code>DELETE /api/tasks/{id}</code> 才真正清理：<code>podman rm -f</code> 容器、删 workspace、删数据库记录（未授权返回 403）。</p>
+<p>这个设计的关键在于：<strong>把“容器生命周期”和“任务运行生命周期”解耦</strong>。容器跟着任务走，不跟着单次运行走。代价是磁盘上会留下一堆完成任务的容器，得主动删除才回收——这是个明确的取舍，不是忘了清理。</p>
+<p>并发用 <code>SemaphoreSlim</code> 卡最大容器数（默认 3），免得同时起十几个沙箱把机器拖垮；队列本身也有长度上限。</p>
+<h2 id="-ai-">日志：把 AI 的思考过程变成可读的流</h2>
+<p>解题过程的价值不只在最后的 flag——用户想看 Agent 是怎么想的、调了什么工具、哪里失败了。可 OpenCode 的原始输出是 SSE 事件流，直接塞给前端就是一堆 JSON，没人看得懂。</p>
+<p>我做了一条转换管线。</p>
+<p><img src="/post-images/ctf-log-pipeline.png" alt="日志管线" /></p>
+<p><em>图：OpenCode SSE → EVT 行 → API 解析 → SignalR 推送 → 前端气泡。</em></p>
+<p>沙箱里 <code>run-challenge.sh</code> 全程只通过 OpenCode 的 HTTP API 解题（<code>POST /api/session</code>、<code>/prompt</code>、<code>GET /api/event</code> 订阅 SSE、<code>/interrupt</code> 中断），用 <code>handle_event()</code> 把每类 SSE 事件转成一行 <code>EVT {json}</code>，分 text / reasoning / tool / error 四类。API 的 <code>SandboxLogEventParser</code> 把 <code>EVT</code> 行解析成带 <code>Part</code> 的结构化日志——工具调用带上名字、参数和结果摘要，思考过程单独标出来。日志一边写数据库（<code>PersistentTaskLogService</code>），一边经 SignalR <code>TaskHub</code> 推给前端；环形缓冲保留最近一段，断线重连时能回放。前端 <code>ChatBuilder</code> 加 <code>ctf.js</code> 按 session-ui 的风格渲染：markdown 气泡、思考折叠、工具卡片（label + 参数 chips + 可展开的输出）、错误红卡。</p>
+<p>两个小但重要的细节。<strong>滚动跟随</strong>只在视口已经贴底时生效，用户上翻阅读时不会被新日志拽回底部。<strong>占位符过滤</strong>保证提示词里字面量 <code>FLAG{xxx}</code> 不会被误判成拿到 flag。</p>
+<p>Flag 本身不靠日志正则判定成功——执行器从宿主侧 workspace 读 <code>flag.txt</code>，日志中命中 <code>FLAG{...}</code> 只记录不终止。任务由 OpenCode 自然结束，平台不提前强杀。</p>
+<h2 id="agentsmd-agent-">AGENTS.md：把收尾流程写进 Agent 的约束里</h2>
+<p>这是我觉得最有意思的一块。AI Agent 解题有个天然风险：它可能在没真正拿到 flag 的时候“编”一个出来，或者解完就结束、不留过程记录。</p>
+<p>我的做法不是靠提示词里求它，而是<strong>给沙箱镜像预置一份 <code>sandbox/AGENTS.md</code></strong>，每次运行由 <code>run-challenge.sh</code> 同步到 <code>/workspace/</code>（OpenCode 会自动加载项目根目录的这个文件），把收尾流程写成必须遵守的步骤。</p>
+<p>没拿到 flag：把“已尝试的方法 + 关键报错证据”写进 <code>failure.txt</code>，<strong>绝不虚构 flag</strong>。拿到 flag：把 flag 单行写进 <code>flag.txt</code>。无论成败：把完整解题过程写成 <code>writeup.md</code>（题目概述、漏洞成因、关键利用步骤、结果）。全部完成后输出 <code>DONE</code>。</p>
+<p>API 在任务结束后读 <code>writeup.md</code> 存进数据库，提供下载。这样“解题过程”就成了一份可复盘、可留档的产物，而不只是一串滚动的日志。把约束写进 Agent 会自动读取的文件，比写在平台文档里有用得多——<strong>Agent 看得到的地方，约束才生效</strong>。</p>
+<h2 id="-cgroup--pow">真部署才知道的事：从 cgroup 到 PoW</h2>
+<p>框架、抽象、流程都定下来之后，剩下的工作几乎全是“部署到真实环境才暴露”的问题。这些在技术设计图上根本看不见，但每个都能卡住整个平台。</p>
+<p><strong>嵌套 cgroup 的 pids 控制器。</strong> Docker Desktop 的 cgroup v2 不向子容器暴露 pids 控制器，API 容器里再嵌一层 Podman 创建沙箱时，OCI spec 一旦带上 <code>pids</code> 资源就报 <code>crun: the requested cgroup controller 'pids' is not available</code>。解法是把 <code>containers.conf</code> 里的 <code>pids_limit</code> 设为 <code>0</code>，让 podman 完全省略这个控制器——注意 <code>-1</code> 是无效的，仍会碰它。<code>api-entrypoint.sh</code> 启动时也会强制改写这个值，让旧镜像重建后自愈。这类问题没在真实环境里跑过，根本想不到。</p>
+<p><strong>沙箱镜像的构建与就绪。</strong> 沙箱镜像不是构建时一次性做好——API 容器首次启动时如果镜像缺失，入口脚本会自己构建，并把状态写进 <code>/var/log/ctf-sandbox-build.status</code>（<code>ready</code>/<code>building</code>），<code>SandboxReadinessService</code> 读这个文件判断能不能接任务。改了 <code>sandbox/</code> 脚本后要手动删旧镜像重建，我在 README 里专门写了这段，因为踩过“改了脚本却没生效”的坑。</p>
+<p><strong>非 HTTPS 下登录 PoW 失败。</strong> 登录页有个 SHA-256 工作量证明防刷。提交 <code>c7acab3</code> 之前用的是 <code>crypto.subtle</code>——它只在安全上下文（HTTPS / localhost）可用，通过 <code>http://&lt;服务器IP&gt;</code> 访问时是 <code>undefined</code>，<code>prepareLogin</code> 抛异常，表单带着空的 <code>powCounter</code> 提交，服务端直接 <code>error=pow</code>。修法是加一份纯 JS 的 SHA-256 兜底，并且只在算出有效 counter 后才提交。这个 bug 只有“用 IP 而不是 localhost 打开”才会遇到——而这恰恰是一键部署脚本的典型访问方式。</p>
+<p><strong>一键部署本身。</strong> 从 <code>88f35fe</code> 到 <code>56e5272</code> 那一串提交，我做了 <code>deploy.sh</code>/<code>deploy.bat</code>、update 脚本、TUI 控制脚本、Windows 菜单兼容（cmd 下菜单输入显示、安全退出）。仓库源从 GitHub 换到 Gitee（<code>3531960</code>），因为国内拉取得快。这些提交在技术上是“外围”，但对一个要别人用起来的工具来说，部署体验就是第一印象。</p>
+<h2 id="heading-2">写在最后</h2>
+<p>回看 AspireCTF，主线其实很清楚：<strong>想法很简单，工程很琐碎</strong>。</p>
+<p>让 Agent 解题的核心逻辑并不长——一个接口、三个实现、一个队列、一份沙箱脚本。真正花时间的是：让沙箱在嵌套容器里能起来（cgroup）、让重跑能续上上下文（确定性容器名加会话持久化）、让用户看得懂 Agent 在干嘛（SSE → EVT → 结构化日志 → 气泡）、让 Agent 老实收尾（AGENTS.md）、让部署脚本在 Windows cmd 里也能用、让 PoW 在 HTTP 下不挂。</p>
+<p>技术选型上没什么猎奇：Aspire、Blazor、Podman、PostgreSQL、SignalR 都是成熟的东西。真正值得记的是那些取舍——<strong>执行器做成降级链而不是单一方案，容器绑定任务而不是单次运行，约束写进 Agent 会读的文件而不是平台文档。</strong> 这三点，比用了什么框架更能说明这个项目是怎么长出来的。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/net/" class="post-tag"># .NET</a>
+    
+        <a href="/tag/ai-ying-yong/" class="post-tag"># AI 应用</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/k-firewall-dashboard-bff-journey/">
+            <span>上一篇</span>
+            <strong>k-firewall-dashboard：给防火墙写界面，难的不是画图</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/k-firewall-ebpf-ngfw-journey/">
+            <span>下一篇</span>
+            <strong>k-firewall：一个 eBPF 防火墙，是怎么被内核和用户态教着改的</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

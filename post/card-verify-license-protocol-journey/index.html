@@ -1,0 +1,552 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="我的卡密授权系统 card-verify 的开发手记：用 Cloudflare Worker + D1 做后端，Rust SDK 做客户端，把加密信封、Ed25519 签名、PoW 防刷、HWID 设备绑定和 VMProtect 区域标记串成一套协议，以及为什么要做两个管理器和把密钥清出仓库。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的","url":"https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/","description":"我的卡密授权系统 card-verify 的开发手记：用 Cloudflare Worker + D1 做后端，Rust SDK 做客户端，把加密信封、Ed25519 签名、PoW 防刷、HWID 设备绑定和 VMProtect 区域标记串成一套协议，以及为什么要做两个管理器和把密钥清出仓库。","datePublished":"2026-12-09T14:10:00+08:00","dateModified":"2026-12-09T13:48:59+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/","name":"card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的","position":2}]}</script>
+<meta property="og:title" content="card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的">
+<meta property="og:description" content="我的卡密授权系统 card-verify 的开发手记：用 Cloudflare Worker + D1 做后端，Rust SDK 做客户端，把加密信封、Ed25519 签名、PoW 防刷、HWID 设备绑定和 VMProtect 区域标记串成一套协议，以及为什么要做两个管理器和把密钥清出仓库。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/">
+<meta name="twitter:title" content="card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的">
+<meta name="twitter:description" content="我的卡密授权系统 card-verify 的开发手记：用 Cloudflare Worker + D1 做后端，Rust SDK 做客户端，把加密信封、Ed25519 签名、PoW 防刷、HWID 设备绑定和 VMProtect 区域标记串成一套协议，以及为什么要做两个管理器和把密钥清出仓库。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 7 分钟阅读 •
+                        
+                            <a href="/category/default/" class="mod-post__category">
+                                默认分类
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/rust/">
+                                rust
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/an-quan-gong-cheng/">
+                                安全工程
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p>card-verify 是我做的一套软件授权/卡密验证系统。发卡、激活、校验、踢设备，全走一个 Cloudflare Worker；被授权的程序集成一个 Rust SDK，启动时验证卡密和设备身份。仓库里五个部分——Worker 后端、Rust SDK、两个管理器（egui 和 Tauri）、一个命令行验证程序。</p>
+<p>这项目没有 README，提交也只有三条——一次性的大提交，加上一次清理密钥。但代码里藏着我做这套系统时想清楚的一件事：<strong>授权系统的难点不是“验证通过”，而是“在客户端完全不可信的前提下，仍然能验证通过”。</strong></p>
+<p>客户端二进制在用户手里。内存可读、流量可抓、请求可重放。所以每一层都得假设攻击者看得到代码、改得了请求。</p>
+<p>这篇就按“我怎么一层层把防篡改想清楚”来写。</p>
+<p><img src="/post-images/cv-overview.png" alt="card-verify 的五个部分" /></p>
+<p><em>图：Worker 后端 + Rust SDK + 两个管理器 + 验证程序；三条约束贯穿所有请求。</em></p>
+<h2 id="-cloudflare-worker">后端为什么选 Cloudflare Worker</h2>
+<p>授权服务最怕两件事：一是挂了，所有客户软件集体起不来；二是被打了，发不出去也验不了。Cloudflare Worker 正好对这两件事都有帮助——边缘节点天然抗 DDoS，按请求计费，不用管服务器。D1（SQLite）存卡密和会话，KV 存防重放记录和版本信息，都不用自己运维数据库。</p>
+<p>后端逻辑很朴素，两张表。<code>cards</code> 存卡密（状态、时长、过期时间、绑定的 HWID），<code>sessions</code> 存活跃会话。状态机只有三态。</p>
+<p><img src="/post-images/cv-card-state.png" alt="卡密状态机与设备绑定" /></p>
+<p><em>图：unused → active → disabled；首次激活绑定 HWID，token 只存哈希。</em></p>
+<p>一次性激活：<code>unused</code> 卡密第一次 redeem 时转成 <code>active</code>，写 <code>activated_at</code>，按 <code>duration_seconds</code> 算 <code>expires_at</code>。设备绑定：首次绑定 HWID，之后换设备每天只允许一次（86400 秒冷却，用条件 UPDATE 保证并发下绕不过去）。单卡单会话：生成 32 字节 token，但数据库里只存它的 SHA256——<code>INSERT ... ON CONFLICT(card_id) DO UPDATE</code>，同一卡密再激活就把旧会话顶掉。失效即清会话：卡密被禁用或过期时删掉所有 session；管理员还能 kick 单个设备或全部。</p>
+<p>这里有个刻意的设计：<strong>token 用哈希存库</strong>。数据库万一泄露，攻击者拿到的是哈希，不是能直接用的会话令牌。同理，卡密字母表去掉了 <code>I/O/0/1</code> 这些易混字符，展示时按 4 位分组，减少人工抄错。</p>
+<h2 id="-redeem-">一次 redeem 请求，要过四层</h2>
+<p>真正花心思的是协议。我把它设计成四层叠加，每层只解决一类问题。</p>
+<p><img src="/post-images/cv-auth-flow.png" alt="一次 redeem 请求经历了什么" /></p>
+<p><em>图：PoW → AES 加密信封 → 业务处理 → Ed25519 签名响应。</em></p>
+<h3 id="pow-">第一层：PoW 防刷</h3>
+<p>所有请求（连查询版本也算）都要先过工作量证明。客户端算 <code>method + path + timestamp + nonce + body</code> 的 SHA-256，要求结果前 4 位（难度可配，0~8）是 0，把 timestamp / nonce / proof 放进请求头或参数。服务端重算一遍，再查三件事。</p>
+<p>时间戳跟服务器相差不超过 300 秒——防重放旧请求。签名范围覆盖 method、path、query（剔除 PoW 参数）、body——防止把 PoW 从一个请求挪到另一个请求。nonce 写进 KV，600 秒内重复直接用就是 <code>pow_replay</code>——防同一个 PoW 刷多次。</p>
+<p>难度刻意设得很低（4 位十六进制，约 6.5 万次哈希）。目的不是数学上挡住谁，是抬高批量撞库的成本。PoW 是“门槛”，不是“秘密”。</p>
+<h3 id="aes-256-gcm-">第二层：AES-256-GCM 加密信封</h3>
+<p>请求体和响应体都包在一个 <code>{ &quot;payload&quot;: &quot;&lt;base64&gt;&quot; }</code> 信封里，payload 是 AES-GCM 的 <code>12 字节随机 nonce || 密文</code>。服务器用 Web Crypto API 解密，客户端用 <code>aes-gcm</code> crate，两端共享一把 32 字节密钥。</p>
+<p>这层解决的不是“保密”——密钥本来就在客户端二进制里——而是<strong>让流量不可读、不可随手篡改</strong>。抓包看到的是一团密文，改一个字节，GCM tag 校验就失败。</p>
+<h3 id="ed25519-">第三层：Ed25519 响应签名</h3>
+<p>加密只保证“别人看不懂、改不了”。可<strong>服务端自己</strong>返回的响应如果是假的呢？比如本地起了个假服务器，或者中间人替换了响应。所以服务端对每个响应（包括错误响应）都签名。</p>
+<p>服务端用 Ed25519 私钥对 <code>stableJson(body)</code> 签名——<code>stableJson</code> 把对象 key 排序，保证两端序列化一致。客户端把 <code>response_signature</code> 字段摘掉，用同样的方式规范化剩余字段，再用内置的服务端公钥验证。公钥硬编码在 SDK 里，跟后端私钥配对，配错就直接失败。</p>
+<p><strong>失败路径也走同一套信封</strong>：错误响应同样加密加签名。这样客户端不用为错误另写一套解析逻辑，也不会因为明文错误泄露服务端内部细节。</p>
+<h3 id="heading">第四层：客户端自检</h3>
+<p>SDK 拿到响应后还有一道检查：返回的 <code>hwid</code> 必须跟自己算出来的一致，token 不能为空。这防的是“响应被换到另一台设备”——就算签名 valid，也不该把 A 的授权结果用在 B 上。</p>
+<p><img src="/post-images/cv-defense-layers.png" alt="五层防护，各防各的" /></p>
+<p><em>图：PoW、AES 信封、Ed25519 签名、HWID+单会话、VMProtect 标记，每层只解决一类问题。</em></p>
+<h2 id="hwid">HWID：设备指纹怎么算</h2>
+<p>HWID 是 64 位十六进制串，由三样东西拼起来做 SHA-256：<code>machine-uid</code>（机器唯一标识）、hostname、当前用户名。任一项拿不到就用兜底值，保证不会因为环境差异直接崩掉。</p>
+<p>服务端只接受 <code>^[0-9a-f]{64}$</code> 格式的 HWID，并转小写统一存储——既挡住乱填的客户端，也避免大小写不一致导致的绑定混乱。</p>
+<p>设备指纹天生是“尽力而为”：它不能证明设备真的唯一（虚拟机克隆、重装系统都能改），但足够支撑“每天限换一次设备”这种运营规则。我在设计上接受这个边界——<strong>授权系统要的是提高绕过成本，不是绝对不可绕过</strong>。</p>
+<h2 id="vmprotect">VMProtect：把秘密和热循环分开</h2>
+<p>SDK 有个可选的 <code>vmp</code> feature。打开时，一组 <code>VMProtectBegin* / VMProtectEnd</code> 桩调用被编进去，用 <code>#[cfg_attr(feature = &quot;vmp&quot;, inline(never))]</code> 标住关键函数；关闭时这些调用全是 no-op，开发和测试不受影响。</p>
+<p>被圈进虚拟化区的是<strong>秘密相关</strong>的函数：<code>k5</code> / <code>k6</code> / <code>k2</code> 管 AES 密钥解析、cipher 构造、响应解密；<code>k7</code> / <code>k8</code> 管 AES 密钥和 Ed25519 公钥的解析；<code>k1</code> / <code>k10</code> 管响应验签和规范化序列化；<code>k4</code> / <code>k9</code> 管认证入口和 build 入口。</p>
+<p>唯独 PoW 的 <code>solve_pow</code> 用的是 <code>begin_mutation</code>，不是 virtualization。原因写在代码注释里：</p>
+<blockquote>
+<p>PoW hot loop (~65k iterations): Mutation, not Virtualization — VM execution made every login take seconds. PoW is not the secret; the AES keys / signature live in k5/k7/k8/k1 which stay virtualized.</p>
+</blockquote>
+<p>这是一条我认为值得记的经验：<strong>保护要落在秘密上，不要落在算力上</strong>。把 6.5 万次哈希循环虚拟化，只会让每次登录慢到几秒，而它里面根本没有需要隐藏的东西——算法和输入攻击者都能推出来。真正需要保护的是密钥解析和验签那几步，短、含秘密，才值得虚拟化。</p>
+<h2 id="heading-1">两个管理器，和一次“清库”</h2>
+<p>管理端我写了两个。<code>card-manage</code> 是 egui 桌面程序，<code>card-manage-tauri</code> 是 Tauri + Vue 3（带 Android scaffolding），功能一样——生成卡密、查询卡密、改状态、踢设备、发布版本。两个都自己实现 PoW 和加密（因为要带 <code>x-api-key</code> 调管理接口），算是同一套协议的两个参考实现。</p>
+<p>为什么要两个？使用场景不同。egui 那个编译快、适合桌面快速操作；Tauri 那个能做移动端，方便在外面看卡密状态。它们共用同一套管理 API，不是两套后端。</p>
+<p>最后一条提交 <code>cd54dad</code> 是“清洗”：把真实的域名、D1 database_id、KV namespace id 从 <code>wrangler.toml</code> 移到一个被 gitignore 的 <code>wrangler.local.toml</code>，仓库里只留占位符。这是个很小但必要的动作——授权系统的仓库一旦把生产资源 ID 和密钥提交上去，前面所有的加密设计都等于白做。<strong>协议再严密，密钥泄在仓库里就是零。</strong></p>
+<h2 id="heading-2">写在最后</h2>
+<p>回看 card-verify，我做的其实是一件事：<strong>把“客户端不可信”这个前提，贯彻到每一层。</strong></p>
+<p>请求要被 PoW、加密、签名约束，因为客户端可能伪造。响应要被验签、自检，因为网络可能被中间人替换。token 只存哈希、卡密单会话、设备每天限换一次，因为数据库可能泄露、账号可能被共享。密钥解析和验签进虚拟化区、PoW 热循环留在外面，因为保护要落在秘密上，不是落在算力上。</p>
+<p>技术选型上没什么猎奇：Cloudflare Worker + D1 + KV 省运维，Rust SDK 用 <code>aes-gcm</code> / <code>ed25519-dalek</code> 这些成熟库，egui 和 Tauri 各管一个场景。真正值得记的是那条贯穿始终的判断：<strong>每一层只解决一类问题，不指望某一层包打天下。</strong></p>
+<p>仓库在 <code>github.com/lipeilin2006/card-verify</code>——它没有 README，想看设计就得直接读代码，这也算是另一种“文档”。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/rust/" class="post-tag"># rust</a>
+    
+        <a href="/tag/an-quan-gong-cheng/" class="post-tag"># 安全工程</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/purerpc-abstraction-and-rewrites/">
+            <span>上一篇</span>
+            <strong>PureRpc：抽象层一次定死，实现层反复重写</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/k-firewall-dashboard-bff-journey/">
+            <span>下一篇</span>
+            <strong>k-firewall-dashboard：给防火墙写界面，难的不是画图</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

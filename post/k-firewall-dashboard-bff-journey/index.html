@@ -1,0 +1,539 @@
+<!DOCTYPE HTML>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport"
+        content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=0, width=device-width" />
+    <meta name="renderer" content="webkit">
+    <meta name="format-detection" content="telephone=no, email=no, address=no">
+
+    <meta name="generator" content="Gridea Pro 1.3.1">
+    <title>k-firewall-dashboard：给防火墙写界面，难的不是画图 | Re.Pilit&#39;s Blog</title>
+
+    
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#fff5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#241a27" media="(prefers-color-scheme: dark)">
+
+    
+    <link rel="shortcut icon" href="/media/images/favicon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/main.min.css">
+    
+    <script defer src="//cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.5.1/build/highlight.min.js"></script>
+    
+
+    
+    <style>:root{--accent-color:#ff8fb1;}</style>
+    
+
+    <script>
+    // 自动为所有 target="_blank" 的链接添加 rel="noopener noreferrer"
+    document.addEventListener('DOMContentLoaded', function() {
+        var links = document.querySelectorAll('a[target="_blank"]');
+        links.forEach(function(link) {
+            var rel = link.getAttribute('rel') || '';
+            if (rel.indexOf('noopener') === -1) {
+                rel += ' noopener';
+            }
+            if (rel.indexOf('noreferrer') === -1) {
+                rel += ' noreferrer';
+            }
+            link.setAttribute('rel', rel.trim());
+        });
+    });
+</script>
+
+
+
+    <script>
+    // declaraction of document.ready() function.
+    (function () {
+        var ie = !!(window.attachEvent && !window.opera);
+        var wk = /webkit\/(\d+)/i.test(navigator.userAgent) && (RegExp.$1 < 525);
+        var fn = [];
+        var run = function () {
+            for (var i = 0; i < fn.length; i++) fn[i]();
+        };
+        var d = document;
+        d.ready = function (f) {
+            if (!ie && !wk && d.addEventListener)
+                return d.addEventListener('DOMContentLoaded', f, false);
+            if (fn.push(f) > 1) return;
+            if (ie)
+                (function () {
+                    try {
+                        d.documentElement.doScroll('left');
+                        run();
+                    } catch (err) {
+                        setTimeout(arguments.callee, 0);
+                    }
+                })();
+            else if (wk)
+                var t = setInterval(function () {
+                    if (/^(loaded|complete)$/.test(d.readyState))
+                        clearInterval(t), run();
+                }, 0);
+        };
+    })();
+
+
+    document.ready(
+        function () {
+            var _Blog = window._Blog || {};
+
+            const getSystemTheme = () => {
+                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    return 'dark';
+                }
+                return 'light';
+            };
+
+            const configDefault = 'light';
+            const currentTheme = window.localStorage && window.localStorage.getItem('theme');
+            const initialTheme = currentTheme || configDefault || getSystemTheme();
+            const isDark = initialTheme === 'dark';
+
+            const updateButtons = (dark) => {
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (dark) {
+                    if (sunBtn) sunBtn.style.display = 'none';
+                    if (moonBtn) moonBtn.style.display = 'inline-block';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'none';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'inline-block';
+                } else {
+                    if (sunBtn) sunBtn.style.display = 'inline-block';
+                    if (moonBtn) moonBtn.style.display = 'none';
+                    if (mobileSunBtn) mobileSunBtn.style.display = 'inline-block';
+                    if (mobileMoonBtn) mobileMoonBtn.style.display = 'none';
+                }
+            };
+
+            const updateThemeColor = (dark) => {
+                const themeColor = dark ? '#241a27' : '#fff5fa';
+                const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+                if (metaTags.length > 0) {
+                    // 保留第一个，移除其他的，避免重复
+                    for (let i = 1; i < metaTags.length; i++) {
+                        metaTags[i].remove();
+                    }
+                    metaTags[0].setAttribute('content', themeColor);
+                    metaTags[0].removeAttribute('media');
+                } else {
+                    const meta = document.createElement('meta');
+                    meta.name = 'theme-color';
+                    meta.content = themeColor;
+                    document.head.appendChild(meta);
+                }
+            };
+
+            const applyTheme = (dark) => {
+                const body = document.getElementsByTagName('body')[0];
+                if (dark) {
+                    body.classList.add('dark-theme');
+                } else {
+                    body.classList.remove('dark-theme');
+                }
+                updateButtons(dark);
+                updateThemeColor(dark);
+            };
+
+            // Initial application
+            applyTheme(isDark);
+            if (!currentTheme) {
+                window.localStorage && window.localStorage.setItem('theme', initialTheme);
+            }
+
+            _Blog.toggleTheme = function () {
+                const toggleFunc = (e) => {
+                    // Prevent bubbling if needed, though buttons are distinct now
+                    if (e) e.stopPropagation();
+
+                    const body = document.getElementsByTagName('body')[0];
+                    const isCurrentlyDark = body.classList.contains('dark-theme');
+
+                    if (isCurrentlyDark) {
+                        body.classList.remove('dark-theme');
+                        updateButtons(false);
+                        window.localStorage && window.localStorage.setItem('theme', 'light');
+                    } else {
+                        body.classList.add('dark-theme');
+                        updateButtons(true);
+                        window.localStorage && window.localStorage.setItem('theme', 'dark');
+                    }
+                };
+
+                const sunBtn = document.getElementById("theme-toggle-sun");
+                const moonBtn = document.getElementById("theme-toggle-moon");
+                const mobileSunBtn = document.getElementById("mobile-theme-toggle-sun");
+                const mobileMoonBtn = document.getElementById("mobile-theme-toggle-moon");
+
+                if (sunBtn) sunBtn.addEventListener('click', toggleFunc);
+                if (moonBtn) moonBtn.addEventListener('click', toggleFunc);
+                if (mobileSunBtn) mobileSunBtn.addEventListener('click', toggleFunc);
+                if (mobileMoonBtn) mobileMoonBtn.addEventListener('click', toggleFunc);
+            };
+            _Blog.toggleTheme();
+
+            if (window.matchMedia && !configDefault) {
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+                    const newTheme = e.matches ? 'dark' : 'light';
+                    applyTheme(e.matches);
+                    window.localStorage && window.localStorage.setItem('theme', newTheme);
+                });
+            }
+        }
+    );
+</script>
+
+<script>
+    // Reading Progress Component
+    document.addEventListener('DOMContentLoaded', () => {
+        const progressValue = document.querySelector('.reading-value');
+        const progressCircle = document.querySelector('.progress-ring__circle');
+        const container = document.querySelector('.reading-progress-container');
+
+        // Exit if elements don't exist (e.g., not on a post page)
+        if (!progressValue || !progressCircle || !container) {
+            return;
+        }
+
+        // SVG Circle setup
+        const radius = progressCircle.r.baseVal.value;
+        const circumference = 2 * Math.PI * radius;
+
+        progressCircle.style.strokeDasharray = `${circumference} ${circumference}`;
+        progressCircle.style.strokeDashoffset = circumference;
+
+        function setProgress(percent) {
+            const safePercent = Math.min(100, Math.max(0, percent));
+            progressValue.textContent = `${Math.round(safePercent)}%`;
+            const offset = circumference - (safePercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function onScroll() {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const scrollHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
+            if (scrollHeight <= 0) {
+                setProgress(0);
+                return;
+            }
+
+            const scrollPercent = (scrollTop / scrollHeight) * 100;
+            setProgress(scrollPercent);
+
+            // Show/Hide logic: Show if scrolled more than 100px
+            if (scrollTop > 100) {
+                container.classList.add('show');
+            } else {
+                container.classList.remove('show');
+            }
+        }
+
+        // Initialize
+        onScroll();
+
+        // Listen for scroll events
+        window.addEventListener('scroll', onScroll, { passive: true });
+
+        // Recalculate on resize
+        window.addEventListener('resize', onScroll);
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.hljs && typeof hljs.highlightAll === 'function') {
+            hljs.highlightAll();
+        }
+
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'moe-back-top';
+        btn.id = 'moe-back-top';
+        btn.setAttribute('aria-label', '回到顶部');
+        btn.setAttribute('title', '回到顶部');
+        btn.textContent = '↑';
+        document.body.appendChild(btn);
+
+        var toggle = function () {
+            btn.classList.toggle('is-visible', window.scrollY > 360);
+        };
+
+        window.addEventListener('scroll', toggle, { passive: true });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        toggle();
+    });
+</script>
+
+
+
+
+    
+
+    
+<meta name="description" content="我的 k-firewall Web 管理面板的开发手记：用 Rust axum 做 BFF 把前端 REST 翻译成防火墙 API，Vue 3 + Element Plus 搭 11 个功能页，FirewallClient 枚举用一套接口吸收真机与模拟的差异，rust-embed 把前端产物嵌进单个二进制，以及路由顺序、审计日志留白和 permissive CORS 这些诚实的小取舍。">
+<link rel="canonical" href="https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"k-firewall-dashboard：给防火墙写界面，难的不是画图","url":"https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/","description":"我的 k-firewall Web 管理面板的开发手记：用 Rust axum 做 BFF 把前端 REST 翻译成防火墙 API，Vue 3 + Element Plus 搭 11 个功能页，FirewallClient 枚举用一套接口吸收真机与模拟的差异，rust-embed 把前端产物嵌进单个二进制，以及路由顺序、审计日志留白和 permissive CORS 这些诚实的小取舍。","datePublished":"2026-12-09T14:05:00+08:00","dateModified":"2026-12-09T14:04:15+08:00","author":{"@type":"Person","name":"Re.Pilit's Blog","url":"https://lipeilin2006.github.io/"},"publisher":{"@type":"Organization","logo":{"@type":"ImageObject","url":"https://lipeilin2006.github.io/images/avatar.png"},"name":"Re.Pilit's Blog"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://lipeilin2006.github.io","name":"Re.Pilit's Blog","position":1},{"@type":"ListItem","item":"https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/","name":"k-firewall-dashboard：给防火墙写界面，难的不是画图","position":2}]}</script>
+<meta property="og:title" content="k-firewall-dashboard：给防火墙写界面，难的不是画图">
+<meta property="og:description" content="我的 k-firewall Web 管理面板的开发手记：用 Rust axum 做 BFF 把前端 REST 翻译成防火墙 API，Vue 3 + Element Plus 搭 11 个功能页，FirewallClient 枚举用一套接口吸收真机与模拟的差异，rust-embed 把前端产物嵌进单个二进制，以及路由顺序、审计日志留白和 permissive CORS 这些诚实的小取舍。">
+<meta property="og:url" content="https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Re.Pilit's Blog">
+<meta property="og:image" content="https://lipeilin2006.github.io/images/avatar.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:url" content="https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/">
+<meta name="twitter:title" content="k-firewall-dashboard：给防火墙写界面，难的不是画图">
+<meta name="twitter:description" content="我的 k-firewall Web 管理面板的开发手记：用 Rust axum 做 BFF 把前端 REST 翻译成防火墙 API，Vue 3 + Element Plus 搭 11 个功能页，FirewallClient 枚举用一套接口吸收真机与模拟的差异，rust-embed 把前端产物嵌进单个二进制，以及路由顺序、审计日志留白和 permissive CORS 这些诚实的小取舍。">
+<meta name="twitter:image" content="https://lipeilin2006.github.io/images/avatar.png">
+</head>
+
+    <body>
+
+        <script>
+    (function () {
+        const getSystemTheme = () => {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+            return 'light';
+        };
+
+        const configDefault = 'light';
+        const savedTheme = localStorage.getItem('theme');
+        const theme = savedTheme || configDefault || getSystemTheme();
+
+        if (theme === 'dark') {
+            document.body.classList.add('dark-theme');
+        }
+
+        if (!savedTheme) {
+            localStorage.setItem('theme', theme);
+        }
+    })();
+</script>
+<header class="mod-head">
+    
+    <span class="moe-head-flower" aria-hidden="true">✿</span>
+    
+    <div class="mod-head__left">
+        <div class="mod-head__logo">
+            <a href="/">
+                
+                
+                    <img class="avatar" alt="avatar" src="/images/avatar.png">
+                
+            </a>
+        </div>
+    </div>
+
+    <div class="mod-head__right">
+        <span>
+            <button id="theme-toggle-sun" class="tiptap-button theme-toggle-sun" aria-label="Switch to dark mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 1C12.5523 1 13 1.44772 13 2V4C13 4.55228 12.5523 5 12 5C11.4477 5 11 4.55228 11 4V2C11 1.44772 11.4477 1 12 1Z" fill="currentColor"></path>
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12ZM12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9Z" fill="currentColor"></path>
+                    <path d="M13 20C13 19.4477 12.5523 19 12 19C11.4477 19 11 19.4477 11 20V22C11 22.5523 11.4477 23 12 23C12.5523 23 13 22.5523 13 22V20Z" fill="currentColor"></path>
+                    <path d="M4.22282 4.22289C4.61335 3.83236 5.24651 3.83236 5.63704 4.22289L7.04704 5.63289C7.43756 6.02341 7.43756 6.65658 7.04704 7.0471C6.65651 7.43762 6.02335 7.43762 5.63283 7.0471L4.22282 5.6371C3.8323 5.24658 3.8323 4.61341 4.22282 4.22289Z" fill="currentColor"></path>
+                    <path d="M18.367 16.9529C17.9765 16.5623 17.3433 16.5623 16.9528 16.9529C16.5623 17.3434 16.5623 17.9766 16.9528 18.3671L18.3628 19.7771C18.7533 20.1676 19.3865 20.1676 19.777 19.7771C20.1675 19.3866 20.1675 18.7534 19.777 18.3629L18.367 16.9529Z" fill="currentColor"></path>
+                    <path d="M1 12C1 11.4477 1.44772 11 2 11H4C4.55228 11 5 11.4477 5 12C5 12.5523 4.55228 13 4 13H2C1.44772 13 1 12.5523 1 12Z" fill="currentColor"></path>
+                    <path d="M20 11C19.4477 11 19 11.4477 19 12C19 12.5523 19.4477 13 20 13H22C22.5523 13 23 12.5523 23 12C23 11.4477 22.5523 11 22 11H20Z" fill="currentColor"></path>
+                    <path d="M7.04704 16.9529C7.43756 17.3434 7.43756 17.9766 7.04704 18.3671L5.63704 19.7771C5.24651 20.1676 4.61335 20.1676 4.22282 19.7771C3.8323 19.3866 3.8323 18.7534 4.22283 18.3629L5.63283 16.9529C6.02335 16.5623 6.65651 16.5623 7.04704 16.9529Z" fill="currentColor"></path>
+                    <path d="M19.777 5.6371C20.1675 5.24657 20.1675 4.61341 19.777 4.22289C19.3865 3.83236 18.7533 3.83236 18.3628 4.22289L16.9528 5.63289C16.5623 6.02341 16.5623 6.65658 16.9528 7.0471C17.3433 7.43762 17.9765 7.43762 18.367 7.0471L19.777 5.6371Z" fill="currentColor"></path>
+                </svg>
+            </button>
+            <button id="theme-toggle-moon" class="tiptap-button theme-toggle-moon" aria-label="Switch to light mode">
+                <svg width="18" height="18" class="tiptap-button-icon" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C10.0222 2 8.08879 2.58649 6.4443 3.6853C4.79981 4.78412 3.51809 6.3459 2.76121 8.17317C2.00433 10.0004 1.8063 12.0111 2.19215 13.9509C2.578 15.8907 3.53041 17.6725 4.92894 19.0711C6.32746 20.4696 8.10929 21.422 10.0491 21.8079C11.9889 22.1937 13.9996 21.9957 15.8268 21.2388C17.6541 20.4819 19.2159 19.2002 20.3147 17.5557C21.4135 15.9112 22 13.9778 22 12C22 11.5955 21.7564 11.2309 21.3827 11.0761C21.009 10.9213 20.5789 11.0069 20.2929 11.2929C19.287 12.2988 17.9226 12.864 16.5 12.864C15.0774 12.864 13.713 12.2988 12.7071 11.2929C11.7012 10.287 11.136 8.92261 11.136 7.5C11.136 6.07739 11.7012 4.71304 12.7071 3.70711C12.9931 3.42111 13.0787 2.99099 12.9239 2.61732C12.7691 2.24364 12.4045 2 12 2ZM7.55544 5.34824C8.27036 4.87055 9.05353 4.51389 9.87357 4.28778C9.39271 5.27979 9.13604 6.37666 9.13604 7.5C9.13604 9.45304 9.91189 11.3261 11.2929 12.7071C12.6739 14.0881 14.547 14.864 16.5 14.864C17.6233 14.864 18.7202 14.6073 19.7122 14.1264C19.4861 14.9465 19.1295 15.7296 18.6518 16.4446C17.7727 17.7602 16.5233 18.7855 15.0615 19.391C13.5997 19.9965 11.9911 20.155 10.4393 19.8463C8.88743 19.5376 7.46197 18.7757 6.34315 17.6569C5.21447 16.538 4.4624 15.1126 4.15372 13.5607C3.84504 12.0089 4.00347 10.4003 4.60897 8.93853C5.21447 7.47672 6.23985 6.22729 7.55544 5.34824Z" fill="currentColor"></path>
+                    <path d="M19 2C19.5523 2 20 2.44772 20 3V4H21C21.5523 4 22 4.44772 22 5C22 5.55228 21.5523 6 21 6H20V7C20 7.55228 19.5523 8 19 8C18.4477 8 18 7.55228 18 7V6H17C16.4477 6 16 5.55228 16 5C16 4.44772 16.4477 4 17 4H18V3C18 2.44772 18.4477 2 19 2Z" fill="currentColor"></path>
+                </svg>
+            </button>
+        </span>
+    </div>
+</header>
+<!-- <a href="#" id="back-to-top" style="display: inline;"> ^ </a> -->
+
+            <article class="mod-post mod-post__type-post">
+                <header>
+                    <h1 class="mod-post__title">
+                        k-firewall-dashboard：给防火墙写界面，难的不是画图
+                    </h1>
+                </header>
+
+                <div class="mod-post__meta">
+                    <time datetime="2026-12-09">
+                        2026-12-09
+                    </time> • 6 分钟阅读 •
+                        
+                            <a href="/category/an-quan/" class="mod-post__category">
+                                安全
+                            </a>
+                            
+                        
+                         • 
+                        
+                            <a href="/tag/rust/">
+                                rust
+                            </a>
+                             · 
+                                    
+                            <a href="/tag/qian-duan/">
+                                前端
+                            </a>
+                            
+                                    
+                </div>
+
+
+
+                <div class="mod-post__entry wzulli">
+                    
+                            <!-- more -->
+<p>k-firewall-dashboard 是 k-firewall 的 Web 管理面板。仓库只有一次提交，没有 README，代码结构很直白：一个 Rust 的 BFF（Backend For Frontend）在 <code>src/</code>，一个 Vue 3 前端在 <code>frontend/</code>。</p>
+<p>功能上有 11 个页签：概览、规则、连接追踪、应用管理、JA4+ 指纹、接口、告警、威胁情报、配置、审计日志、防火墙管理。看起来是个典型的 CRUD 后台。</p>
+<p>可写这个项目的思考不在这 11 个页面上。真正花心思的是三件事：<strong>一个界面怎么管多台防火墙</strong>、<strong>没有防火墙时怎么继续开发前端</strong>、以及<strong>怎么让部署只剩一个文件</strong>。</p>
+<p><img src="/post-images/dash-architecture.png" alt="dashboard 的整体架构" /></p>
+<h2 id="-bff">为什么是 BFF，不是前端直连</h2>
+<p>k-firewalld 自己有 HTTP API（<code>/api/v1/...</code>），理论上前端直接 <code>fetch</code> 过去就行。我没这么做，中间插了一层 axum BFF。三个原因。</p>
+<p>一是<strong>多防火墙</strong>。面板要能同时管好几台设备，前端不应该知道每台的地址和 API key。<code>firewalls.json</code> 存实例列表（id / name / addr / api_key / mock），<code>FirewallManager</code> 启动时读进来，前端只看到 <code>/api/firewalls/:id/...</code> 这一套统一路径。</p>
+<p>二是<strong>后端 API 不是为浏览器设计的</strong>。k-firewalld 的响应字段多、嵌套深，比如连接追踪里的 <code>original</code> / <code>reply</code> 五元组、JA4 指纹套件、若干可选字段。BFF 在这里做裁剪和规整——<code>CtEntryInfo</code> 里那些 <code>#[serde(skip_serializing_if = &quot;is_zero&quot;)]</code> 就是把没用到的零值字段从响应里拿掉，前端拿到的是刚好够渲染的结构。</p>
+<p>三是<strong>部署</strong>。前端构建出的 <code>dist/</code> 用 <code>rust-embed</code> 的 <code>#[folder = &quot;frontend/dist&quot;]</code> 直接编进 Rust 二进制，<code>fallback(serve_frontend)</code> 接管所有非 API 路径：有扩展名的按手写 MIME 表返回，没有的（SPA 路由）一律回 <code>index.html</code>。<code>cargo build --release</code> 的产物就是完整服务，不需要再配 nginx 或静态目录。</p>
+<p>开发期则是另一套：Vite 跑在 5173，<code>/api</code> 代理到 8080，改前端不用重编 Rust。</p>
+<h2 id="real--mock">Real 与 Mock：用枚举吸收差异</h2>
+<p><code>FirewallClient</code> 是个枚举：</p>
+<pre><code class="language-rust">pub enum FirewallClient {
+    Real(HttpClient),
+    Mock(MockClient),
+}
+</code></pre>
+<p>每个方法都只是一句 <code>match</code>——<code>Real(c) =&gt; c.get_rules().await</code>，<code>Mock(c) =&gt; c.get_rules().await</code>。上层 API handler 完全不关心请求最终落到哪。</p>
+<p><code>HttpClient</code> 是 reqwest 封装：base URL 拼成 <code>http://{addr}/api/v1</code>，有 key 就塞进默认头 <code>x-api-key</code>，统一 10 秒超时。这里有个命名残留——模块目录还叫 <code>grpc/</code>，但里面早就不是 gRPC 了。一开始确实打算走 gRPC，后来发现 k-firewalld 的对外接口是 HTTP，与其为了名字硬造一层，不如把目录名留着、实现换成 HTTP。这个遗留我没特意改——改名没有实质收益，留着反而能看出选型变化的痕迹。</p>
+<p><code>MockClient</code> 则是完整实现，不是空壳：状态、统计、规则、连接追踪、告警、应用、指纹、威胁 IOC，每个接口都返回结构化假数据。uptime 用 <code>SystemTime::now() % 86400</code> 伪造，看起来像真在跑。</p>
+<p>好处很直接：面板可以在 <code>--mock</code> 下启动，自动塞一条名为“模拟防火墙”的实例，11 个页面全都能点、能改、能导出 CSV。前端开发不需要先搭六台 VM——那套环境是给数据面验证用的，不该成为写界面的前置条件。</p>
+<p><code>FirewallManager</code> 里还有个小设计：<code>clients: HashMap&lt;String, Arc&lt;Mutex&lt;FirewallClient&gt;&gt;&gt;</code> 懒创建并缓存。第一次访问某台防火墙时才建 client，之后复用；<code>remove</code> 时把配置和 client 一起清掉。配置增删即写盘，不需要单独的“保存”动作。</p>
+<p><img src="/post-images/dash-bff.png" alt="BFF 做的翻译与分发" /></p>
+<h2 id="11-">前端：11 个页签，不引入路由库</h2>
+<p><code>App.vue</code> 里就三样东西：<code>tabs</code> 数组描述菜单（name / label / icon），一个 <code>computed</code> 把 <code>activeTab</code> 映射到组件对象，然后一个 <code>&lt;component :is=&quot;currentComponent&quot;&gt;</code> 渲染。外面套 <code>keep-alive</code>，切走再回来，页内的筛选条件和滚动位置都还在。</p>
+<p>我没引入 vue-router。这是个工具型面板，只有一层页面，没有嵌套路由、没有参数路由、没有页面间跳转；“刷新后停留在哪个页签”也不是需求。用 <code>tab + computed</code> 十几行就够了，引入路由库反而多一层概念。</p>
+<p>代价是明确的：刷新回到概览，也没法把某个页面链接发给别人。对这种内网管理面板，我接受这个代价。</p>
+<p>顶部有个防火墙下拉框，<code>selectedFwId</code> 作为 prop 传给每个子组件。每个组件都用 <code>watch(() =&gt; props.firewallId, fetch, { immediate: true })</code>——切换实例时自动重新拉数据。这个约定统一之后，新增页面只要记住“接 prop、watch 它、重新 fetch”就行。</p>
+<p>组件内部的套路也很一致：表格 + 按钮 + 对话框 + 表单做 CRUD，页内自己管 <code>error</code> 和 <code>msg</code>。规则页多了个 <code>reorderRules</code>，上移下移后调用 BFF 的排序接口改优先级。指纹和威胁情报页支持两种导入——选 CSV 文件读成文本，或直接粘贴内容；导出则是在前端用 <code>Blob</code> + <code>a.download</code> 触发下载，BFF 只负责把 CSV 字符串原样传回来。</p>
+<p><img src="/post-images/dash-frontend.png" alt="前端的 11 个页签怎么组织" /></p>
+<h2 id="heading">诚实的地方：哪些通了，哪些还留着白</h2>
+<p>这个项目我会明确区分“已通”和“留白”。</p>
+<p>已通的：多实例增删与在线检测、规则 CRUD 与重排、连接追踪分页与过滤删除、应用与告警管理、CSV 导入导出、ThreatFox 同步。其中 <code>/check</code> 接口有个细节——探活失败时返回的是 HTTP 200 加 <code>online: false</code>，而不是 4xx/5xx。离线是节点的正常状态，前端要能直接渲染“离线”，不该把它当请求错误。只有真正到不了后端的 handler 才返回 503。</p>
+<p>留白的：审计日志流。后端 <code>/logs/stream</code> 目前只推一条“审计日志流暂未对接”就关掉 channel；前端 <code>AuditLogs.vue</code> 已经把 <code>EventSource</code>、断线提示、500 条环形缓冲都写好了，等后端接上就能用。我宁愿把“未对接”明明白白写进代码，也不想放一个看似成功、实际永远没数据的页面。</p>
+<p>取舍的：CORS 设成了 <code>permissive</code>。原因很实际——开发时 Vite 在 5173、BFF 在 8080，同源策略会挡住请求。但这是个管理面板，真部署时应该收紧到同源，这个我心里有数，代码里也留着注释位置。</p>
+<p>还有一个路由顺序的坑。axum 0.7 里 <code>/fingerprints/export</code>、<code>/fingerprints/reload</code> 这类字面量路径必须写在 <code>/fingerprints/:fp_id</code> 之前，否则会被参数路由吃掉。源码里那句 <code>exact literal routes before parameterized</code> 注释就是这么来的——写着一行注释，省得下次加接口时又踩一遍。</p>
+<p><img src="/post-images/dash-boundaries.png" alt="诚实的地方：完成、留白与取舍" /></p>
+<h2 id="heading-1">写在最后</h2>
+<p>一次提交、没有 README，看起来不像个“有故事”的项目。但把源码摊开看，每个决定都有它的理由：BFF 是为了多实例和部署，枚举是为了真机与模拟的解耦，不用路由库是因为只有一层页面，日志流留白是因为不想假装完成。</p>
+<p>这些理由比功能列表更值得记。下次再做一个管理界面，我大概还是会从这三个问题开始：它要管几台、没有后端时怎么开发、部署时要带几个文件。</p>
+
+                </div>
+
+            </article>
+
+            <div class="moe-post-divider" aria-hidden="true">❀</div>
+
+            
+                
+<div class="mod-post__foot">
+    <span class="mod-post__foot-label">标签</span>
+    
+        <a href="/tag/rust/" class="post-tag"># rust</a>
+    
+        <a href="/tag/qian-duan/" class="post-tag"># 前端</a>
+    
+</div>
+
+
+            
+
+            
+                <div class="post-nav-cards">
+    
+        <a class="post-nav-card prev" href="/post/card-verify-license-protocol-journey/">
+            <span>上一篇</span>
+            <strong>card-verify：一套卡密授权系统，我是怎么把防篡改想清楚的</strong>
+        </a>
+    
+
+    
+        <a class="post-nav-card next" href="/post/aspirectf-ai-ctf-platform-journey/">
+            <span>下一篇</span>
+            <strong>AspireCTF：让 AI 自动解 CTF，难的是解题之外的事</strong>
+        </a>
+    
+</div>
+
+            
+
+            
+            <!-- Reading Progress Component -->
+<div class="reading-progress-container">
+  <span class="reading-label">阅读进度</span>
+  <span class="reading-value">0%</span>
+  <svg class="progress-ring" viewBox="0 0 24 24">
+    <!-- Background Circle -->
+    <circle class="progress-ring__circle-bg" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+    <!-- Progress Circle -->
+    <circle class="progress-ring__circle" stroke-width="3" fill="transparent" r="10" cx="12" cy="12" />
+  </svg>
+</div>
+            <footer id="footer" class="footer">
+    <nav class="footer-nav">
+        
+            <a class="menu-item" href="/">
+                首页
+            </a>
+        
+            <a class="menu-item" href="/post">
+                博客
+            </a>
+        
+            <a class="menu-item" href="/memos">
+                闪念
+            </a>
+        
+            <a class="menu-item" href="/categories">
+                分类
+            </a>
+        
+            <a class="menu-item" href="/tags">
+                标签
+            </a>
+        
+            <a class="menu-item" href="/post/about">
+                关于
+            </a>
+        
+    </nav>
+
+    <div class="Copyright">Copyright &copy; 2026 <a href="https://lipeilin2006.github.io">
+                Re.Pilit&#39;s Blog
+            </a></div>
+
+    
+</footer>
+
+
+
+
+    <script>console.log("\n%c ✦ Gridea Pro v1.3.1 %c · Theme: moe v1.2.0 · https://gridea.pro %c\n","color:#fadfa3;background:#111111;padding:9px 14px;border-radius:4px 0 0 4px;font-weight:500;font-size:12px","color:#e05c00;background:#fff3ec;padding:9px 14px;border-radius:0 4px 4px 0;font-size:11px","")</script>
+</body>
+
+    </html>

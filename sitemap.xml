@@ -2,31 +2,217 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://lipeilin2006.github.io/</loc>
-    <lastmod>2026-12-08T20:51:11+08:00</lastmod>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://lipeilin2006.github.io/post/purerpc-abstraction-and-rewrites/</loc>
+    <lastmod>2026-12-09T14:19:26+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/card-verify-license-protocol-journey/</loc>
+    <lastmod>2026-12-09T13:48:59+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/k-firewall-dashboard-bff-journey/</loc>
+    <lastmod>2026-12-09T14:04:15+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/aspirectf-ai-ctf-platform-journey/</loc>
+    <lastmod>2026-12-09T13:44:17+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/k-firewall-ebpf-ngfw-journey/</loc>
+    <lastmod>2026-12-09T14:04:01+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/privchat-protocol-pivot-and-tradeoffs/</loc>
+    <lastmod>2026-12-09T13:40:03+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/zero-iroh-remote-shell-journey/</loc>
+    <lastmod>2026-12-09T13:34:24+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/learn-ai-04-autograd-to-transformer/</loc>
+    <lastmod>2026-12-09T13:21:39+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/learn-ai-03-loss-functions/</loc>
+    <lastmod>2026-12-09T13:21:34+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/learn-ai-02-network-layers/</loc>
+    <lastmod>2026-12-09T13:21:29+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/learn-ai-01-shape-and-linear-transform/</loc>
+    <lastmod>2026-12-09T13:20:56+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/kernel-script-architecture-journey/</loc>
+    <lastmod>2026-12-09T13:20:44+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/post/driver-toolkit-rust-architecture/</loc>
+    <lastmod>2026-12-09T13:20:33+08:00</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://lipeilin2006.github.io/post/</loc>
-    <lastmod>2026-12-08T20:51:11+08:00</lastmod>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://lipeilin2006.github.io/tags/</loc>
-    <lastmod>2026-12-08T20:51:11+08:00</lastmod>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://lipeilin2006.github.io/archives/</loc>
-    <lastmod>2026-12-08T20:51:11+08:00</lastmod>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
+    <loc>https://lipeilin2006.github.io/tag/getting-started/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/rust/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/nei-he-kai-fa/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/an-quan-yan-jiu/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/python/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/shen-du-xue-xi/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/wang-luo-bian-cheng/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/jia-mi-tong-xin/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/net/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/ai-ying-yong/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/an-quan-gong-cheng/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/qian-duan/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/tag/rpc/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/categories/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/category/default/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/category/shen-du-xue-xi/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/category/nei-he-qu-dong/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://lipeilin2006.github.io/category/an-quan/</loc>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://lipeilin2006.github.io/links/</loc>
-    <lastmod>2026-12-08T20:51:11+08:00</lastmod>
+    <lastmod>2026-12-09T14:25:31+08:00</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>
